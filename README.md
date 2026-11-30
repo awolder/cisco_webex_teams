@@ -79,14 +79,14 @@ entities:
     name: Latest Webex message
 ```
 
-A Webex-style custom dashboard card is included at `/api/cisco_webex_teams_plus/webex-chat-card.js`. Add it to Lovelace resources, then use the full-dashboard example at `examples/dashboard.yaml`.
-
-Lovelace resource:
+A Webex-style custom dashboard card is included at `/api/cisco_webex_teams_plus/webex-chat-card.js`. The integration registers this card with the Home Assistant frontend at startup. If your Home Assistant version does not load integration-provided frontend modules automatically, add it manually as a Lovelace resource:
 
 ```yaml
 url: /api/cisco_webex_teams_plus/webex-chat-card.js
 type: module
 ```
+
+After updating the integration, restart Home Assistant and hard-refresh the browser before adding the card.
 
 Webex-style chat card:
 

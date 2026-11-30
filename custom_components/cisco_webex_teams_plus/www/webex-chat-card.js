@@ -1,7 +1,13 @@
 class WebexChatCard extends HTMLElement {
   setConfig(config) {
+    if (!config || typeof config !== "object") {
+      throw new Error("Invalid Webex Chat Card configuration");
+    }
     if (!config.entity) {
-      throw new Error("Entity is required");
+      throw new Error("Webex Chat Card requires an entity, for example entity: sensor.cisco_webex_teams_plus_chatroom");
+    }
+    if (!String(config.entity).startsWith("sensor.")) {
+      throw new Error("Webex Chat Card entity must be a sensor entity");
     }
 
     this.config = {
