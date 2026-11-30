@@ -140,11 +140,11 @@ async def prepare_target(hass, api, user_input, me):
         room = await hass.async_add_executor_job(api.rooms.create, room_title)
         if person_email:
             await hass.async_add_executor_job(
-                api.memberships.create, room.id, personEmail=person_email
+                lambda: api.memberships.create(room.id, personEmail=person_email)
             )
         elif person_id:
             await hass.async_add_executor_job(
-                api.memberships.create, room.id, personId=person_id
+                lambda: api.memberships.create(room.id, personId=person_id)
             )
         return {CONF_ROOM_ID: room.id, CONF_TARGET_TYPE: TARGET_ROOM}
     return {}
