@@ -128,4 +128,4 @@ data:
 ## Requirements
 
 - Home Assistant with custom integrations enabled.
-- Webex SDK package: `webexteamssdk`.
+- Webex SDK package: `webexpythonsdk`.

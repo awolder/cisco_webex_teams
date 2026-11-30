@@ -5,7 +5,10 @@
   "documentation": "https://github.com/awolder/cisco_webex_teams_plus",
   "issue_tracker": "https://github.com/awolder/cisco_webex_teams_plus/issues",
   "codeowners": [],
-  "requirements": ["webexteamssdk==1.7.0"],
+  "requirements": ["webexpythonsdk==2.0.6"],
+  "categories": ["messaging_notifications.chat_apps"],
+  "connectivity": ["cloud"],
   "iot_class": "cloud_polling",
+  "loggers": ["webexpythonsdk"],
   "version": "0.1.0"
 }

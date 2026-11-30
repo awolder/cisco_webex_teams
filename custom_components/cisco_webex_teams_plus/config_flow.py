@@ -6,7 +6,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_NAME
 from homeassistant.helpers import selector
-from webexteamssdk import ApiError, WebexTeamsAPI
+from webexpythonsdk import ApiError, WebexAPI
 
 from .const import (
     CONF_ACCESS_TOKEN,
@@ -29,7 +29,6 @@ class FlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a Cisco Webex Teams Plus config flow."""
 
     VERSION = 1
-    CONNECTION_CLASS = config_entries.CONN_CLASS_CLOUD_POLL
 
     @staticmethod
     def async_get_options_flow(config_entry):
@@ -48,10 +47,10 @@ class FlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             errors = validate_user_input(user_input)
 
             if not errors:
-                api = WebexTeamsAPI(access_token=access_token)
+                api = WebexAPI(access_token=access_token)
 
                 try:
-                    me = await self.hass.async_add_executor_job(api.people.me)
+                    me = await get_current_user(self.hass, api)
                     target_data = await prepare_target(self.hass, api, user_input, me)
                 except ApiError as ex:
                     errors["base"] = api_error_key(ex)
@@ -128,14 +127,37 @@ async def prepare_target(hass, api, user_input, me):
         await hass.async_add_executor_job(api.rooms.get, room_id)
         return {}
     if target_type == TARGET_PERSON and person_id:
-        await hass.async_add_executor_job(api.people.get, person_id)
+        await get_person(hass, api, person_id)
         return {}
     if target_type == TARGET_ME:
-        return {CONF_PERSON_ID: me.id, CONF_PERSON_EMAIL: getattr(me, "emails", [""])[0]}
+        return {CONF_PERSON_ID: me.id, CONF_PERSON_EMAIL: first_email(me)}
     if target_type == TARGET_CREATE_ROOM:
         room = await hass.async_add_executor_job(api.rooms.create, room_title)
         return {CONF_ROOM_ID: room.id, CONF_TARGET_TYPE: TARGET_ROOM}
     return {}
+
+
+async def get_current_user(hass, api):
+    """Return the authenticated Webex user."""
+    users = await hass.async_add_executor_job(lambda: list(api.people.list(id="me", max=1)))
+    if not users:
+        raise ValueError("Authenticated Webex user was not returned")
+    return users[0]
+
+
+async def get_person(hass, api, person_id):
+    """Return a Webex person by ID."""
+    users = await hass.async_add_executor_job(lambda: list(api.people.list(id=person_id, max=1)))
+    if not users:
+        raise ValueError("Webex person was not returned")
+    return users[0]
+
+
+def first_email(person):
+    """Return the first email address from a Webex person."""
+    emails = getattr(person, "emails", None) or []
+    return emails[0] if emails else ""
+
 
 def api_error_key(error):
     """Map Webex API errors to config flow translations."""
@@ -165,9 +187,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             if not errors:
                 config = entry_config(self._config_entry)
                 access_token = user_input.get(CONF_ACCESS_TOKEN) or config[CONF_ACCESS_TOKEN]
-                api = WebexTeamsAPI(access_token=access_token)
+                api = WebexAPI(access_token=access_token)
                 try:
-                    me = await self.hass.async_add_executor_job(api.people.me)
+                    me = await get_current_user(self.hass, api)
                     target_data = await prepare_target(self.hass, api, user_input, me)
                 except ApiError as ex:
                     errors["base"] = api_error_key(ex)

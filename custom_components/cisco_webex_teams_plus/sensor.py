@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from homeassistant.components.sensor import SensorEntity
-from webexteamssdk import ApiError, WebexTeamsAPI
+from webexpythonsdk import ApiError, WebexAPI
 
 from .const import CONF_ACCESS_TOKEN, CONF_ROOM_ID, entry_config
 
@@ -40,7 +40,7 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
 
     def __init__(self, name, access_token, room_id):
         """Initialize the room sensor."""
-        self._api = WebexTeamsAPI(access_token=access_token)
+        self._api = WebexAPI(access_token=access_token)
         self._attr_name = f"{name} Chatroom"
         self._attr_unique_id = f"{room_id}_chatroom"
         self._room_id = room_id

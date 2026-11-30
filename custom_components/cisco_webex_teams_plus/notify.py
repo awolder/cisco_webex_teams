@@ -8,7 +8,7 @@ import voluptuous as vol
 from homeassistant.components.notify import ATTR_TARGET, PLATFORM_SCHEMA, BaseNotificationService, NotifyEntity
 from homeassistant.const import CONF_NAME
 import homeassistant.helpers.config_validation as cv
-from webexteamssdk import ApiError, WebexTeamsAPI
+from webexpythonsdk import ApiError, WebexAPI
 
 from .const import (
     CONF_ACCESS_TOKEN,
@@ -76,7 +76,7 @@ class CiscoWebexTeamsSender:
 
     def __init__(self, access_token, default_room_id=None, default_person_email=None, default_person_id=None):
         """Initialize the sender."""
-        self._api = WebexTeamsAPI(access_token=access_token)
+        self._api = WebexAPI(access_token=access_token)
         self._default_room_id = default_room_id
         self._default_person_email = default_person_email
         self._default_person_id = default_person_id
