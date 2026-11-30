@@ -41,6 +41,21 @@ A bot token is recommended for room alerts. A user token can be used when you wa
 
 After setup, open the integration's **Configure** menu to change the destination, switch to direct messages to yourself, or create a room.
 
+## Avoid the built-in Cisco Webex Teams integration
+
+Home Assistant also includes a built-in integration named **Cisco Webex Teams** with the domain `cisco_webex_teams`. Cisco Webex Teams Plus uses the separate domain `cisco_webex_teams_plus`.
+
+If your logs mention `homeassistant.components.cisco_webex_teams.notify` or `components/cisco_webex_teams/notify.py`, Home Assistant is using the built-in integration, not this Plus integration. Remove or disable any old YAML such as:
+
+```yaml
+notify:
+  - platform: cisco_webex_teams
+```
+
+Then restart Home Assistant and add **Cisco Webex Teams Plus** from **Settings** -> **Devices & services**. Use the Plus notify service, for example `notify.cisco_webex_teams_plus`.
+
+The built-in integration only supports an existing Webex room ID for notifications. It does not support entering an email address or room name as the notification target, which can produce Webex 404 errors during startup.
+
 ## Chatroom dashboard entity
 
 When the default destination is a Webex room, the integration also creates a `sensor` entity for that room. Add this entity to a Lovelace Entities card or Tile card to drop the chatroom onto a dashboard.
