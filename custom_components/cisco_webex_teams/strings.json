@@ -9,15 +9,34 @@
           "name": "Notify service name",
           "access_token": "Webex access token",
           "target_type": "Default target type",
-          "room_id": "Webex room ID",
+          "room_id": "Existing Webex room ID",
+          "room_title": "New Webex room title",
           "person_email": "Webex user email address",
           "person_id": "Webex user ID"
+        }
+      }
+    },
+    "options": {
+      "step": {
+        "init": {
+          "title": "Configure Cisco Webex Teams destination",
+          "description": "Update where Webex alerts are sent. Choose 'me' to send direct messages to the authenticated Webex user, or 'create_room' to create and use a new Webex room.",
+          "data": {
+            "name": "Notify service name",
+            "access_token": "Webex access token",
+            "target_type": "Default target type",
+            "room_id": "Existing Webex room ID",
+            "room_title": "New Webex room title",
+            "person_email": "Webex user email address",
+            "person_id": "Webex user ID"
+          }
         }
       }
     },
     "error": {
       "room_required": "A room ID is required when the target type is room.",
       "person_required": "A person email address or person ID is required when the target type is person.",
+      "room_title_required": "A room title is required when creating a new Webex room.",
       "invalid_auth": "Invalid Webex access token.",
       "target_not_found": "The configured Webex room or person was not found.",
       "cannot_connect": "Unable to connect to the Webex API."

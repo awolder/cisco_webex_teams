@@ -1,0 +1,64 @@
+title: Webex Room
+views:
+  - title: Webex
+    path: webex-room
+    icon: mdi:chat-processing
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Cisco Webex Room
+            heading_style: title
+            icon: mdi:web
+          - type: tile
+            entity: sensor.webex_teams_chatroom
+            name: Latest room activity
+            icon: mdi:chat
+            vertical: true
+            color: blue
+          - type: markdown
+            title: Recent message
+            content: >-
+              ## {{ state_attr('sensor.webex_teams_chatroom', 'room_title') or 'Webex Room' }}
+
+              **Latest:** {{ state_attr('sensor.webex_teams_chatroom', 'latest_message') or states('sensor.webex_teams_chatroom') }}
+
+              **Room ID:** `{{ state_attr('sensor.webex_teams_chatroom', 'room_id') }}`
+          - type: button
+            name: Send dashboard ping
+            icon: mdi:send-circle
+            show_state: false
+            tap_action:
+              action: call-service
+              service: notify.cisco_webex_teams
+              data:
+                message: "Ping from the Home Assistant Webex dashboard"
+      - type: grid
+        cards:
+          - type: heading
+            heading: Quick alerts
+            heading_style: subtitle
+            icon: mdi:bell-alert
+          - type: button
+            name: Motion alert
+            icon: mdi:motion-sensor
+            tap_action:
+              action: call-service
+              service: notify.cisco_webex_teams
+              data:
+                message: "Motion detected at home."
+          - type: button
+            name: Door alert
+            icon: mdi:door-open
+            tap_action:
+              action: call-service
+              service: notify.cisco_webex_teams
+              data:
+                message: "A door was opened."
+          - type: entities
+            title: Webex room details
+            entities:
+              - entity: sensor.webex_teams_chatroom
+                name: Chatroom sensor

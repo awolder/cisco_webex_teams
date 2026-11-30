@@ -18,6 +18,7 @@ from .const import (
     CONF_TARGET_TYPE,
     TARGET_PERSON,
     TARGET_ROOM,
+    entry_config,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -56,14 +57,15 @@ async def async_get_service(hass, config, discovery_info=None):
 
 async def async_setup_entry(hass, entry, async_add_entities):
     """Set up Cisco Webex Teams notify service from a config entry."""
+    config = entry_config(entry)
     async_add_entities(
         [
             CiscoWebexTeamsNotifyEntity(
                 name=entry.title,
-                access_token=entry.data[CONF_ACCESS_TOKEN],
-                default_room_id=entry.data.get(CONF_ROOM_ID),
-                default_person_email=entry.data.get(CONF_PERSON_EMAIL),
-                default_person_id=entry.data.get(CONF_PERSON_ID),
+                access_token=config[CONF_ACCESS_TOKEN],
+                default_room_id=config.get(CONF_ROOM_ID),
+                default_person_email=config.get(CONF_PERSON_EMAIL),
+                default_person_id=config.get(CONF_PERSON_ID),
             )
         ]
     )

@@ -7,7 +7,7 @@ import logging
 from homeassistant.components.sensor import SensorEntity
 from webexteamssdk import ApiError, WebexTeamsAPI
 
-from .const import CONF_ACCESS_TOKEN, CONF_ROOM_ID
+from .const import CONF_ACCESS_TOKEN, CONF_ROOM_ID, entry_config
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -16,7 +16,8 @@ MESSAGE_LIMIT = 5
 
 async def async_setup_entry(hass, entry, async_add_entities):
     """Set up Cisco Webex Teams chat room sensors from a config entry."""
-    room_id = entry.data.get(CONF_ROOM_ID)
+    config = entry_config(entry)
+    room_id = config.get(CONF_ROOM_ID)
     if not room_id:
         return
 
@@ -24,7 +25,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         [
             CiscoWebexTeamsRoomSensor(
                 name=entry.title,
-                access_token=entry.data[CONF_ACCESS_TOKEN],
+                access_token=config[CONF_ACCESS_TOKEN],
                 room_id=room_id,
             )
         ],
