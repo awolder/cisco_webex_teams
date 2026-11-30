@@ -1,0 +1,21 @@
+send_message:
+  description: Send a Cisco Webex Teams message.
+  fields:
+    message:
+      name: Message
+      description: Plain-text message body.
+      required: true
+      example: "Garage door is open"
+      selector:
+        text:
+    target:
+      name: Target
+      description: Optional room ID or Webex user email address. Overrides the configured default target.
+      example: "person@example.com"
+      selector:
+        text:
+    data:
+      name: Data
+      description: Optional Webex message options.
+      selector:
+        object:
