@@ -5,9 +5,10 @@ from __future__ import annotations
 import logging
 
 from homeassistant.components.sensor import SensorEntity
+from homeassistant.helpers.entity import async_generate_entity_id
 from webexpythonsdk import ApiError, WebexAPI
 
-from .const import CONF_ACCESS_TOKEN, CONF_ROOM_ID, entry_config
+from .const import CONF_ACCESS_TOKEN, CONF_ROOM_ID, DOMAIN, entry_config
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -19,11 +20,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
     config = entry_config(entry)
     room_id = config.get(CONF_ROOM_ID)
     if not room_id:
+        _LOGGER.debug("Skipping Cisco Webex Teams Plus chatroom sensor without a room ID")
         return
 
     async_add_entities(
         [
             CiscoWebexTeamsRoomSensor(
+                hass=hass,
                 name=entry.title,
                 access_token=config[CONF_ACCESS_TOKEN],
                 room_id=room_id,
@@ -37,12 +40,16 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
     """Represent a Cisco Webex Teams Plus room for dashboard cards."""
 
     _attr_icon = "mdi:chat"
+    _attr_should_poll = True
 
-    def __init__(self, name, access_token, room_id):
+    def __init__(self, hass, name, access_token, room_id):
         """Initialize the room sensor."""
         self._api = WebexAPI(access_token=access_token)
         self._attr_name = f"{name} Chatroom"
-        self._attr_unique_id = f"{room_id}_chatroom"
+        self.entity_id = async_generate_entity_id(
+            "sensor.{}", f"{DOMAIN}_chatroom", hass=hass
+        )
+        self._attr_unique_id = f"{DOMAIN}_{room_id}_chatroom"
         self._room_id = room_id
         self._available = False
         self._room_title = None

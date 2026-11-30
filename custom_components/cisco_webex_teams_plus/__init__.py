@@ -1,8 +1,10 @@
 """Cisco Webex Teams Plus integration for Home Assistant."""
 
+from homeassistant.const import Platform
+
 from .const import DOMAIN
 
-PLATFORMS = ["notify", "sensor"]
+PLATFORMS = [Platform.NOTIFY, Platform.SENSOR]
 
 
 async def async_setup(hass, config):
