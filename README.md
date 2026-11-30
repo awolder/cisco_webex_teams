@@ -79,10 +79,10 @@ entities:
     name: Latest Webex message
 ```
 
-A Webex-style custom dashboard card is included at `/api/cisco_webex_teams_plus/webex-chat-card.js`. The integration registers this card with the Home Assistant frontend at startup. If your Home Assistant version does not load integration-provided frontend modules automatically, add it manually as a Lovelace resource:
+A Webex-style custom dashboard card is included at `/cisco_webex_teams_plus/webex-chat-card.js`. The integration registers this card with the Home Assistant frontend at startup. If your Home Assistant version does not load integration-provided frontend modules automatically, add it manually as a Lovelace resource:
 
 ```yaml
-url: /api/cisco_webex_teams_plus/webex-chat-card.js
+url: /cisco_webex_teams_plus/webex-chat-card.js
 type: module
 ```
 
@@ -94,13 +94,13 @@ Webex-style chat card:
 type: custom:webex-chat-card
 entity: sensor.cisco_webex_teams_plus_chatroom
 title: HomeAssistant Notifications
-service: cisco_webex_teams_plus.send_message
+action: cisco_webex_teams_plus.send_message
 placeholder: Write a message to HomeAssistant Notifications
 ```
 
-The card renders the room title, recent messages, Webex-style tabs and composer controls, and sends typed messages through the Plus `cisco_webex_teams_plus.send_message` service.
+The card renders the room title, recent messages, Webex-style tabs and composer controls, and sends typed messages through the Plus `cisco_webex_teams_plus.send_message` action. `service` is still accepted for older card YAML, but `action` avoids Home Assistant interpreting the custom card option as a dashboard action path.
 
-To post from a basic dashboard, create a Button card that calls the notify service:
+To post from a basic dashboard, create a Button card that calls the Plus action:
 
 ```yaml
 type: button
@@ -108,7 +108,7 @@ name: Send Webex alert
 icon: mdi:message-alert
 tap_action:
   action: call-service
-  service: notify.cisco_webex_teams_plus
+  service: cisco_webex_teams_plus.send_message
   data:
     message: "Alert from Home Assistant dashboard"
 ```

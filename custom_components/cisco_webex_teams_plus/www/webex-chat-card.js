@@ -9,6 +9,7 @@ class WebexChatCard extends HTMLElement {
 
     this.config = {
       title: "Webex",
+      action: "cisco_webex_teams_plus.send_message",
       service: "cisco_webex_teams_plus.send_message",
       placeholder: "Write a message",
       ...config,
@@ -336,12 +337,25 @@ class WebexChatCard extends HTMLElement {
     }
 
     this.sendButton.disabled = true;
-    const [domain, service] = this.config.service.split(".");
-    await this._hass.callService(domain, service, {
-      message,
-    });
-    this.inputElement.value = "";
-    this._syncSendButton();
+    const action = this.config.action || this.config.service || "cisco_webex_teams_plus.send_message";
+    const [domain, service] = action.split(".");
+    const target = this.config.target || this._getRoomId();
+    const payload = { message };
+    if (target) {
+      payload.target = target;
+    }
+
+    try {
+      await this._hass.callService(domain, service, payload);
+      this.inputElement.value = "";
+    } finally {
+      this._syncSendButton();
+    }
+  }
+
+  _getRoomId() {
+    const state = this.config.entity ? this._hass.states[this.config.entity] : this._findWebexRoomSensor();
+    return state?.attributes?.room_id;
   }
 
   _initials(value) {

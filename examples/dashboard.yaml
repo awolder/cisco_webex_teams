@@ -7,5 +7,5 @@ views:
       - type: custom:webex-chat-card
         entity: sensor.cisco_webex_teams_plus_chatroom
         title: HomeAssistant Notifications
-        service: cisco_webex_teams_plus.send_message
+        action: cisco_webex_teams_plus.send_message
         placeholder: Write a message to HomeAssistant Notifications
