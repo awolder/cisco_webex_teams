@@ -98,7 +98,7 @@ action: cisco_webex_teams_plus.send_message
 placeholder: Write a message to HomeAssistant Notifications
 ```
 
-The card renders the room title, recent messages, Webex-style tabs and composer controls, and sends typed messages through the Plus `cisco_webex_teams_plus.send_message` action. `service` is still accepted for older card YAML, but `action` avoids Home Assistant interpreting the custom card option as a dashboard action path.
+The card renders the room title, recent messages, Webex-style tabs and composer controls, and sends typed messages through the Plus `cisco_webex_teams_plus.send_message` action. The Messages tab uses the room sensor's Webex message history; the People tab lists Webex space members and lets you choose one as a direct-message target. `service` is still accepted for older card YAML, but `action` avoids Home Assistant interpreting the custom card option as a dashboard action path.
 
 To post from a basic dashboard, create a Button card that calls the Plus action:
 

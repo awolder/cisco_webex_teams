@@ -51,27 +51,31 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
         self._room_title = configured_room_title
         self._latest_message = None
         self._messages = []
+        self._people = []
 
     async def async_update(self):
         """Fetch room details and recent messages."""
         try:
-            room, messages = await self.hass.async_add_executor_job(self._fetch_room)
+            room, messages, people = await self.hass.async_add_executor_job(self._fetch_room)
         except ApiError as ex:
             _LOGGER.warning("Error updating Cisco Webex Teams Plus room %s: %s", self._room_id, ex)
             self._available = True
             self._latest_message = None
             self._messages = []
+            self._people = []
             return
 
         self._available = True
         self._room_title = getattr(room, "title", None) or self._room_title
         self._messages = messages
-        self._latest_message = messages[0].get("text") if messages else None
+        self._people = people
+        self._latest_message = messages[-1].get("text") if messages else None
 
     def _fetch_room(self):
-        """Fetch room information and recent messages from Webex."""
+        """Fetch room information, recent messages, and memberships from Webex."""
         room = self._api.rooms.get(self._room_id)
         messages = []
+        people = []
 
         for message in self._api.messages.list(roomId=self._room_id, max=MESSAGE_LIMIT):
             messages.append(
@@ -85,7 +89,18 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
                 }
             )
 
-        return room, messages
+        messages.reverse()
+
+        for membership in self._api.memberships.list(roomId=self._room_id, max=100):
+            people.append(
+                {
+                    "id": getattr(membership, "personId", None),
+                    "email": getattr(membership, "personEmail", None),
+                    "display_name": getattr(membership, "personDisplayName", None),
+                }
+            )
+
+        return room, messages, people
 
     @property
     def available(self):
@@ -105,4 +120,6 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
             "room_title": self._room_title,
             "latest_message": self._latest_message,
             "messages": self._messages,
+            "people": self._people,
+            "people_count": len(self._people),
         }

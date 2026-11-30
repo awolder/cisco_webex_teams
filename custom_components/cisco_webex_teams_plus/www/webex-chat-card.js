@@ -79,6 +79,8 @@ class WebexChatCard extends HTMLElement {
           .tab {
             border-radius: 7px;
             padding: 6px 10px;
+            cursor: pointer;
+            user-select: none;
           }
 
           .tab.active {
@@ -166,6 +168,35 @@ class WebexChatCard extends HTMLElement {
             margin-top: 80px;
           }
 
+          .person {
+            display: grid;
+            grid-template-columns: 32px 1fr auto;
+            gap: 10px;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+          }
+
+          .person-name {
+            font-size: 13px;
+            font-weight: 700;
+          }
+
+          .person-email {
+            color: var(--webex-muted);
+            font-size: 11px;
+            margin-top: 2px;
+          }
+
+          .person-send {
+            width: auto;
+            height: auto;
+            padding: 7px 11px;
+            color: #001f25;
+            font-size: 12px;
+            font-weight: 700;
+          }
+
           .composer {
             border-top: 1px solid var(--webex-border);
             padding: 10px 18px 14px;
@@ -231,10 +262,10 @@ class WebexChatCard extends HTMLElement {
               <span class="star">☆</span>
             </div>
             <div class="tabs">
-              <span class="tab active">Messages</span>
-              <span class="tab people">People</span>
-              <span class="tab">Content</span>
-              <span class="tab">Meetings</span>
+              <span class="tab active" data-view="messages">Messages</span>
+              <span class="tab people" data-view="people">People</span>
+              <span class="tab" data-view="content">Content</span>
+              <span class="tab" data-view="meetings">Meetings</span>
             </div>
           </div>
           <div class="timeline"></div>
@@ -263,8 +294,12 @@ class WebexChatCard extends HTMLElement {
     this.peopleElement = this.querySelector(".people");
     this.timelineElement = this.querySelector(".timeline");
     this.inputElement = this.querySelector("textarea");
-    this.sendButton = this.querySelector("button");
+    this.sendButton = this.querySelector(".input-row button");
+    this.activeView = "messages";
 
+    this.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => this._setActiveView(tab.dataset.view));
+    });
     this.inputElement.addEventListener("input", () => this._syncSendButton());
     this.inputElement.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey) {
@@ -286,19 +321,45 @@ class WebexChatCard extends HTMLElement {
 
     const attributes = state.attributes || {};
     const roomTitle = attributes.room_title || this.config.title;
-    const messages = Array.isArray(attributes.messages) ? attributes.messages : [];
+    const people = Array.isArray(attributes.people) ? attributes.people : [];
 
     this.titleElement.textContent = roomTitle;
     this.peopleElement.textContent = attributes.people_count ? `People (${attributes.people_count})` : "People";
-    this.inputElement.placeholder = this.config.placeholder || `Write a message to ${roomTitle}`;
+    this.inputElement.placeholder = this._composerPlaceholder(roomTitle);
     this.content.style.setProperty("--webex-card-height", this.config.height || "620px");
+    this._renderActiveView(attributes, roomTitle, people);
+  }
 
+  _setActiveView(view) {
+    this.activeView = view || "messages";
+    this.querySelectorAll(".tab").forEach((tab) => {
+      tab.classList.toggle("active", tab.dataset.view === this.activeView);
+    });
+    this._update();
+  }
+
+  _renderActiveView(attributes, roomTitle, people) {
+    if (this.activeView === "people") {
+      this.timelineElement.innerHTML = people.length
+        ? people.map((person) => this._personTemplate(person)).join("")
+        : `<div class="empty">No people were found for this Webex space.</div>`;
+      this._attachPersonSendHandlers();
+      return;
+    }
+
+    if (this.activeView === "content" || this.activeView === "meetings") {
+      this.timelineElement.innerHTML = `<div class="empty">${this._titleCase(this.activeView)} is not available from the Webex API in this Home Assistant card yet.</div>`;
+      return;
+    }
+
+    const messages = Array.isArray(attributes.messages) ? attributes.messages : [];
     const systemMessage = `<div class="system-message">${this._escape(roomTitle)} added you to this space.</div>`;
     const messageHtml = messages.length
       ? messages.map((message) => this._messageTemplate(message)).join("")
-      : `<div class="empty">No recent messages yet.</div>`;
+      : `<div class="empty">No recent messages yet. If you just sent one, refresh the room sensor or wait for Home Assistant to poll Webex.</div>`;
 
     this.timelineElement.innerHTML = systemMessage + messageHtml;
+    this.timelineElement.scrollTop = this.timelineElement.scrollHeight;
   }
 
   _findWebexRoomSensor() {
@@ -324,6 +385,39 @@ class WebexChatCard extends HTMLElement {
         </div>
       </div>
     `;
+  }
+
+  _composerPlaceholder(roomTitle) {
+    if (this.config.target && String(this.config.target).includes("@")) {
+      return `Write a direct message to ${this.config.target}`;
+    }
+    return this.config.placeholder || `Write a message to ${roomTitle}`;
+  }
+
+  _personTemplate(person) {
+    const email = person.email || "";
+    const name = person.display_name || email || "Webex user";
+    return `
+      <div class="person">
+        <div class="avatar">${this._escape(this._initials(name || email))}</div>
+        <div>
+          <div class="person-name">${this._escape(name)}</div>
+          <div class="person-email">${this._escape(email)}</div>
+        </div>
+        <button class="person-send" type="button" data-email="${this._escape(email)}" ${email ? "" : "disabled"}>Message</button>
+      </div>
+    `;
+  }
+
+  _attachPersonSendHandlers() {
+    this.timelineElement.querySelectorAll(".person-send").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.config.target = button.dataset.email;
+        this._setActiveView("messages");
+        this.inputElement.placeholder = `Write a direct message to ${button.dataset.email}`;
+        this.inputElement.focus();
+      });
+    });
   }
 
   _syncSendButton() {
@@ -366,6 +460,10 @@ class WebexChatCard extends HTMLElement {
       .slice(0, 2)
       .map((part) => part[0].toUpperCase())
       .join("") || "W";
+  }
+
+  _titleCase(value) {
+    return String(value || "").replace(/^./, (letter) => letter.toUpperCase());
   }
 
   _formatTime(value) {
