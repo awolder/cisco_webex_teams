@@ -1,6 +1,6 @@
 {
   "name": "Cisco Webex Teams",
-  "domains": ["notify"],
+  "domains": ["notify", "sensor"],
   "render_readme": true,
-  "iot_class": "Cloud Push"
+  "iot_class": "Cloud Polling"
 }

@@ -1,0 +1,102 @@
+"""Sensor platform for Cisco Webex Teams chat rooms."""
+
+from __future__ import annotations
+
+import logging
+
+from homeassistant.components.sensor import SensorEntity
+from webexteamssdk import ApiError, WebexTeamsAPI
+
+from .const import CONF_ACCESS_TOKEN, CONF_ROOM_ID
+
+_LOGGER = logging.getLogger(__name__)
+
+MESSAGE_LIMIT = 5
+
+
+async def async_setup_entry(hass, entry, async_add_entities):
+    """Set up Cisco Webex Teams chat room sensors from a config entry."""
+    room_id = entry.data.get(CONF_ROOM_ID)
+    if not room_id:
+        return
+
+    async_add_entities(
+        [
+            CiscoWebexTeamsRoomSensor(
+                name=entry.title,
+                access_token=entry.data[CONF_ACCESS_TOKEN],
+                room_id=room_id,
+            )
+        ],
+        True,
+    )
+
+
+class CiscoWebexTeamsRoomSensor(SensorEntity):
+    """Represent a Cisco Webex Teams room for dashboard cards."""
+
+    _attr_icon = "mdi:chat"
+
+    def __init__(self, name, access_token, room_id):
+        """Initialize the room sensor."""
+        self._api = WebexTeamsAPI(access_token=access_token)
+        self._attr_name = f"{name} Chatroom"
+        self._attr_unique_id = f"{room_id}_chatroom"
+        self._room_id = room_id
+        self._available = False
+        self._room_title = None
+        self._latest_message = None
+        self._messages = []
+
+    async def async_update(self):
+        """Fetch room details and recent messages."""
+        try:
+            room, messages = await self.hass.async_add_executor_job(self._fetch_room)
+        except ApiError as ex:
+            _LOGGER.error("Error updating Cisco Webex Teams room %s: %s", self._room_id, ex)
+            self._available = False
+            return
+
+        self._available = True
+        self._room_title = getattr(room, "title", None)
+        self._messages = messages
+        self._latest_message = messages[0].get("text") if messages else None
+
+    def _fetch_room(self):
+        """Fetch room information and recent messages from Webex."""
+        room = self._api.rooms.get(self._room_id)
+        messages = []
+
+        for message in self._api.messages.list(roomId=self._room_id, max=MESSAGE_LIMIT):
+            messages.append(
+                {
+                    "id": getattr(message, "id", None),
+                    "person_email": getattr(message, "personEmail", None),
+                    "person_id": getattr(message, "personId", None),
+                    "text": getattr(message, "text", None),
+                    "markdown": getattr(message, "markdown", None),
+                    "created": getattr(message, "created", None),
+                }
+            )
+
+        return room, messages
+
+    @property
+    def available(self):
+        """Return True when room data is available."""
+        return self._available
+
+    @property
+    def native_value(self):
+        """Return the latest chat room message."""
+        return self._latest_message or self._room_title
+
+    @property
+    def extra_state_attributes(self):
+        """Return room details for dashboard cards."""
+        return {
+            "room_id": self._room_id,
+            "room_title": self._room_title,
+            "latest_message": self._latest_message,
+            "messages": self._messages,
+        }

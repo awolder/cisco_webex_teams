@@ -1,5 +1,5 @@
 send_message:
-  description: Send a Cisco Webex Teams message.
+  description: Send a Cisco Webex Teams message. Use this service from a dashboard button or entity card to post to a room or direct user.
   fields:
     message:
       name: Message

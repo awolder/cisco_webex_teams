@@ -17,6 +17,40 @@ Copy `custom_components/cisco_webex_teams` into your Home Assistant `config/cust
 
 A bot token is recommended. Add the bot to any room where it needs to send alerts.
 
+## Chatroom dashboard entity
+
+When the default destination is a Webex room, the integration also creates a `sensor` entity for that room. Add this entity to a Lovelace Entities card or Tile card to drop the chatroom onto a dashboard.
+
+The sensor state shows the latest message text when available, and exposes these attributes:
+
+- `room_id`
+- `room_title`
+- `latest_message`
+- `messages`: the latest Webex messages, including sender, text, Markdown, and creation time
+
+Example dashboard card:
+
+```yaml
+type: entities
+title: Webex Room
+entities:
+  - entity: sensor.webex_teams_chatroom
+    name: Latest Webex message
+```
+
+To post from a dashboard, create a Button card that calls the notify service:
+
+```yaml
+type: button
+name: Send Webex alert
+icon: mdi:message-alert
+tap_action:
+  action: call-service
+  service: notify.cisco_webex_teams
+  data:
+    message: "Alert from Home Assistant dashboard"
+```
+
 ## Sending alerts
 
 Use the Home Assistant `notify` service created by the integration.

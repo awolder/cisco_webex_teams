@@ -1,7 +1,7 @@
 """Cisco Webex Teams integration for Home Assistant."""
 
 DOMAIN = "cisco_webex_teams"
-PLATFORMS = ["notify"]
+PLATFORMS = ["notify", "sensor"]
 
 
 async def async_setup(hass, config):
