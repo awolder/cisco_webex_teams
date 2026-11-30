@@ -3,16 +3,13 @@ class WebexChatCard extends HTMLElement {
     if (!config || typeof config !== "object") {
       throw new Error("Invalid Webex Chat Card configuration");
     }
-    if (!config.entity) {
-      throw new Error("Webex Chat Card requires an entity, for example entity: sensor.cisco_webex_teams_plus_chatroom");
-    }
-    if (!String(config.entity).startsWith("sensor.")) {
+    if (config.entity && !String(config.entity).startsWith("sensor.")) {
       throw new Error("Webex Chat Card entity must be a sensor entity");
     }
 
     this.config = {
       title: "Webex",
-      service: "notify.cisco_webex_teams_plus",
+      service: "cisco_webex_teams_plus.send_message",
       placeholder: "Write a message",
       ...config,
     };
@@ -279,10 +276,10 @@ class WebexChatCard extends HTMLElement {
   }
 
   _update() {
-    const state = this._hass.states[this.config.entity];
+    const state = this.config.entity ? this._hass.states[this.config.entity] : this._findWebexRoomSensor();
     if (!state) {
       this.titleElement.textContent = this.config.title;
-      this.timelineElement.innerHTML = `<div class="empty">Entity ${this.config.entity} was not found.</div>`;
+      this.timelineElement.innerHTML = `<div class="empty">No Cisco Webex Teams Plus chatroom sensor was found. Use the room sensor entity from Settings → Devices & services → Entities.</div>`;
       return;
     }
 
@@ -301,6 +298,13 @@ class WebexChatCard extends HTMLElement {
       : `<div class="empty">No recent messages yet.</div>`;
 
     this.timelineElement.innerHTML = systemMessage + messageHtml;
+  }
+
+  _findWebexRoomSensor() {
+    return Object.values(this._hass.states).find((state) => {
+      const attributes = state.attributes || {};
+      return state.entity_id.startsWith("sensor.") && attributes.room_id && Array.isArray(attributes.messages);
+    });
   }
 
   _messageTemplate(message) {
@@ -332,7 +336,8 @@ class WebexChatCard extends HTMLElement {
     }
 
     this.sendButton.disabled = true;
-    await this._hass.callService("notify", this.config.service.replace("notify.", ""), {
+    const [domain, service] = this.config.service.split(".");
+    await this._hass.callService(domain, service, {
       message,
     });
     this.inputElement.value = "";

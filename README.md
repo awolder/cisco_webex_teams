@@ -94,11 +94,11 @@ Webex-style chat card:
 type: custom:webex-chat-card
 entity: sensor.cisco_webex_teams_plus_chatroom
 title: HomeAssistant Notifications
-service: notify.cisco_webex_teams_plus
+service: cisco_webex_teams_plus.send_message
 placeholder: Write a message to HomeAssistant Notifications
 ```
 
-The card renders the room title, recent messages, Webex-style tabs and composer controls, and sends typed messages through the Plus notify service.
+The card renders the room title, recent messages, Webex-style tabs and composer controls, and sends typed messages through the Plus `cisco_webex_teams_plus.send_message` service.
 
 To post from a basic dashboard, create a Button card that calls the notify service:
 
