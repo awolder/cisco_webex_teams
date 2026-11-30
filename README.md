@@ -20,6 +20,8 @@ examples/dashboard.yaml
 
 Do not copy the whole repository into Home Assistant as a dashboard or theme. Copy only the integration folder into `custom_components`, then use the dashboard YAML separately in Lovelace.
 
+The integration includes Cisco Webex icon and logo assets in `custom_components/cisco_webex_teams_plus/brand/`. If Home Assistant still shows "icon not available", restart Home Assistant and clear the browser cache so the frontend reloads the integration brand assets.
+
 ## Installation
 
 Copy `custom_components/cisco_webex_teams_plus` into your Home Assistant `config/custom_components/` directory, then restart Home Assistant.
