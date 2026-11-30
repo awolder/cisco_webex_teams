@@ -3,12 +3,14 @@
 from homeassistant.const import Platform
 
 from .const import DOMAIN
+from .frontend import async_register_frontend
 
 PLATFORMS = [Platform.NOTIFY, Platform.SENSOR]
 
 
 async def async_setup(hass, config):
     """Set up the Cisco Webex Teams Plus integration."""
+    await async_register_frontend(hass)
     return True
 
 

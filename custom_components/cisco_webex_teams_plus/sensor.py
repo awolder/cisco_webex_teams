@@ -5,14 +5,13 @@ from __future__ import annotations
 import logging
 
 from homeassistant.components.sensor import SensorEntity
-from homeassistant.helpers.entity import async_generate_entity_id
 from webexpythonsdk import ApiError, WebexAPI
 
-from .const import CONF_ACCESS_TOKEN, CONF_ROOM_ID, DOMAIN, entry_config
+from .const import CONF_ACCESS_TOKEN, CONF_ROOM_ID, CONF_ROOM_TITLE, entry_config
 
 _LOGGER = logging.getLogger(__name__)
 
-MESSAGE_LIMIT = 5
+MESSAGE_LIMIT = 25
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -26,10 +25,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(
         [
             CiscoWebexTeamsRoomSensor(
-                hass=hass,
                 name=entry.title,
                 access_token=config[CONF_ACCESS_TOKEN],
                 room_id=room_id,
+                configured_room_title=config.get(CONF_ROOM_TITLE),
             )
         ],
         True,
@@ -42,17 +41,14 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
     _attr_icon = "mdi:chat"
     _attr_should_poll = True
 
-    def __init__(self, hass, name, access_token, room_id):
+    def __init__(self, name, access_token, room_id, configured_room_title=None):
         """Initialize the room sensor."""
         self._api = WebexAPI(access_token=access_token)
         self._attr_name = f"{name} Chatroom"
-        self.entity_id = async_generate_entity_id(
-            "sensor.{}", f"{DOMAIN}_chatroom", hass=hass
-        )
-        self._attr_unique_id = f"{DOMAIN}_{room_id}_chatroom"
+        self._attr_unique_id = room_id
         self._room_id = room_id
-        self._available = False
-        self._room_title = None
+        self._available = True
+        self._room_title = configured_room_title
         self._latest_message = None
         self._messages = []
 
@@ -61,12 +57,14 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
         try:
             room, messages = await self.hass.async_add_executor_job(self._fetch_room)
         except ApiError as ex:
-            _LOGGER.error("Error updating Cisco Webex Teams Plus room %s: %s", self._room_id, ex)
-            self._available = False
+            _LOGGER.warning("Error updating Cisco Webex Teams Plus room %s: %s", self._room_id, ex)
+            self._available = True
+            self._latest_message = None
+            self._messages = []
             return
 
         self._available = True
-        self._room_title = getattr(room, "title", None)
+        self._room_title = getattr(room, "title", None) or self._room_title
         self._messages = messages
         self._latest_message = messages[0].get("text") if messages else None
 

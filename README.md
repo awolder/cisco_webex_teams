@@ -58,9 +58,11 @@ The built-in integration only supports an existing Webex room ID for notificatio
 
 ## Chatroom dashboard entity
 
-When the default destination is a Webex room, the integration also creates a `sensor` entity for that room. Add this entity to a Lovelace Entities card or Tile card to drop the chatroom onto a dashboard.
+When the default destination is a Webex room, the integration also creates one `sensor` entity for that room. Add this entity to a Lovelace Entities card or Tile card to drop the chatroom onto a dashboard.
 
-The sensor state shows the latest message text when available, and exposes these attributes:
+Use the entity that Home Assistant creates for your room, usually named after your integration entry, such as `sensor.cisco_webex_teams_plus_chatroom`. Do not hard-code a second duplicate entity; if Home Assistant shows an old disabled or warning entity from a previous test, delete the stale entity from **Settings** -> **Devices & services** -> **Entities**.
+
+The sensor state shows the room title or latest message when available, and exposes these attributes:
 
 - `room_id`
 - `room_title`
@@ -77,9 +79,28 @@ entities:
     name: Latest Webex message
 ```
 
-A richer full-dashboard example is available at `examples/dashboard.yaml`. Copy its contents into a manual Lovelace dashboard or use it as a starting point for a new dashboard view.
+A Webex-style custom dashboard card is included at `/api/cisco_webex_teams_plus/webex-chat-card.js`. Add it to Lovelace resources, then use the full-dashboard example at `examples/dashboard.yaml`.
 
-To post from a dashboard, create a Button card that calls the notify service:
+Lovelace resource:
+
+```yaml
+url: /api/cisco_webex_teams_plus/webex-chat-card.js
+type: module
+```
+
+Webex-style chat card:
+
+```yaml
+type: custom:webex-chat-card
+entity: sensor.cisco_webex_teams_plus_chatroom
+title: HomeAssistant Notifications
+service: notify.cisco_webex_teams_plus
+placeholder: Write a message to HomeAssistant Notifications
+```
+
+The card renders the room title, recent messages, Webex-style tabs and composer controls, and sends typed messages through the Plus notify service.
+
+To post from a basic dashboard, create a Button card that calls the notify service:
 
 ```yaml
 type: button
