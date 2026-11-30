@@ -1,0 +1,11 @@
+{
+  "domain": "cisco_webex_teams_plus",
+  "name": "Cisco Webex Teams Plus",
+  "config_flow": true,
+  "documentation": "https://github.com/awolder/cisco_webex_teams_plus",
+  "issue_tracker": "https://github.com/awolder/cisco_webex_teams_plus/issues",
+  "codeowners": [],
+  "requirements": ["webexteamssdk==1.7.0"],
+  "iot_class": "cloud_polling",
+  "version": "0.1.0"
+}

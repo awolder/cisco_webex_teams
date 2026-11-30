@@ -1,6 +1,6 @@
-"""Constants for the Cisco Webex Teams integration."""
+"""Constants for the Cisco Webex Teams Plus integration."""
 
-DOMAIN = "cisco_webex_teams"
+DOMAIN = "cisco_webex_teams_plus"
 CONF_ACCESS_TOKEN = "access_token"
 CONF_ROOM_ID = "room_id"
 CONF_PERSON_EMAIL = "person_email"

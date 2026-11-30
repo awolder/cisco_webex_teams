@@ -1,6 +1,6 @@
-# Cisco Webex Teams for Home Assistant
+# Cisco Webex Teams Plus for Home Assistant
 
-Custom Home Assistant integration that sends alerts to Cisco Webex Teams by using the Webex SDK.
+Custom Home Assistant integration that adds Webex room dashboard features and extra configuration options without replacing Home Assistant's built-in Cisco Webex Teams integration.
 
 ## What this repository contains
 
@@ -9,7 +9,7 @@ This repository is a **Home Assistant custom integration**. It is not a dashboar
 Home Assistant should load it from this folder:
 
 ```text
-/config/custom_components/cisco_webex_teams/
+/config/custom_components/cisco_webex_teams_plus/
 ```
 
 The dashboard example is separate and optional:
@@ -22,12 +22,12 @@ Do not copy the whole repository into Home Assistant as a dashboard or theme. Co
 
 ## Installation
 
-Copy `custom_components/cisco_webex_teams` into your Home Assistant `config/custom_components/` directory, then restart Home Assistant.
+Copy `custom_components/cisco_webex_teams_plus` into your Home Assistant `config/custom_components/` directory, then restart Home Assistant.
 
 ## Setup
 
 1. In Home Assistant, go to **Settings** -> **Devices & services**.
-2. Click **Add Integration** and search for **Cisco Webex Teams**.
+2. Click **Add Integration** and search for **Cisco Webex Teams Plus**.
 3. Enter a Webex access token.
 4. Choose a default destination:
    - **room**: provide an existing Webex room ID.
@@ -56,7 +56,7 @@ Example dashboard card. This YAML is a **Lovelace dashboard card**, not an integ
 type: entities
 title: Webex Room
 entities:
-  - entity: sensor.webex_teams_chatroom
+  - entity: sensor.cisco_webex_teams_plus_chatroom
     name: Latest Webex message
 ```
 
@@ -70,7 +70,7 @@ name: Send Webex alert
 icon: mdi:message-alert
 tap_action:
   action: call-service
-  service: notify.cisco_webex_teams
+  service: notify.cisco_webex_teams_plus
   data:
     message: "Alert from Home Assistant dashboard"
 ```
@@ -80,7 +80,7 @@ tap_action:
 Use the Home Assistant `notify` service created by the integration.
 
 ```yaml
-service: notify.cisco_webex_teams
+service: notify.cisco_webex_teams_plus
 data:
   message: "Garage door is open"
 ```
@@ -88,7 +88,7 @@ data:
 Override the configured target with a Webex room ID or user email address:
 
 ```yaml
-service: notify.cisco_webex_teams
+service: notify.cisco_webex_teams_plus
 data:
   message: "Washer finished"
   target: "person@example.com"
@@ -97,7 +97,7 @@ data:
 Send Markdown by placing `markdown` under `data`:
 
 ```yaml
-service: notify.cisco_webex_teams
+service: notify.cisco_webex_teams_plus
 data:
   message: "Fallback text"
   data:
@@ -107,7 +107,7 @@ data:
 You can also override the destination in `data`:
 
 ```yaml
-service: notify.cisco_webex_teams
+service: notify.cisco_webex_teams_plus
 data:
   message: "Motion detected"
   data:

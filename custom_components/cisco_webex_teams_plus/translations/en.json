@@ -1,9 +1,9 @@
 {
-  "title": "Cisco Webex Teams",
+  "title": "Cisco Webex Teams Plus",
   "config": {
     "step": {
       "user": {
-        "title": "Set up Cisco Webex Teams",
+        "title": "Set up Cisco Webex Teams Plus",
         "description": "Configure a Webex bot or user access token and a default destination for Home Assistant alerts.",
         "data": {
           "name": "Notify service name",
@@ -19,7 +19,7 @@
     "options": {
       "step": {
         "init": {
-          "title": "Configure Cisco Webex Teams destination",
+          "title": "Configure Cisco Webex Teams Plus destination",
           "description": "Update where Webex alerts are sent. Choose 'me' to send direct messages to the authenticated Webex user, or 'create_room' to create and use a new Webex room.",
           "data": {
             "name": "Notify service name",
@@ -42,7 +42,7 @@
       "cannot_connect": "Unable to connect to the Webex API."
     },
     "abort": {
-      "already_configured": "This Cisco Webex Teams target is already configured."
+      "already_configured": "This Cisco Webex Teams Plus target is already configured."
     }
   }
 }

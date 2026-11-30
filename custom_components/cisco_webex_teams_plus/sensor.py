@@ -1,4 +1,4 @@
-"""Sensor platform for Cisco Webex Teams chat rooms."""
+"""Sensor platform for Cisco Webex Teams Plus chat rooms."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ MESSAGE_LIMIT = 5
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    """Set up Cisco Webex Teams chat room sensors from a config entry."""
+    """Set up Cisco Webex Teams Plus chat room sensors from a config entry."""
     config = entry_config(entry)
     room_id = config.get(CONF_ROOM_ID)
     if not room_id:
@@ -34,7 +34,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class CiscoWebexTeamsRoomSensor(SensorEntity):
-    """Represent a Cisco Webex Teams room for dashboard cards."""
+    """Represent a Cisco Webex Teams Plus room for dashboard cards."""
 
     _attr_icon = "mdi:chat"
 
@@ -54,7 +54,7 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
         try:
             room, messages = await self.hass.async_add_executor_job(self._fetch_room)
         except ApiError as ex:
-            _LOGGER.error("Error updating Cisco Webex Teams room %s: %s", self._room_id, ex)
+            _LOGGER.error("Error updating Cisco Webex Teams Plus room %s: %s", self._room_id, ex)
             self._available = False
             return
 
