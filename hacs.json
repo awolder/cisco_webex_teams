@@ -1,5 +1,5 @@
 {
-  "name": "Cisco Webex Teams",
+  "name": "Cisco Webex Teams Plus",
   "domains": ["notify", "sensor"],
   "render_readme": true,
   "iot_class": "Cloud Polling"

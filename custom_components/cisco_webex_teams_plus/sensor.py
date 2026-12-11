@@ -1,32 +1,35 @@
-"""Sensor platform for Cisco Webex Teams chat rooms."""
+"""Sensor platform for Cisco Webex Teams Plus chat rooms."""
 
 from __future__ import annotations
 
 import logging
 
 from homeassistant.components.sensor import SensorEntity
-from webexteamssdk import ApiError, WebexTeamsAPI
+from webexpythonsdk import ApiError, WebexAPI
 
-from .const import CONF_ACCESS_TOKEN, CONF_ROOM_ID, entry_config
+from .const import CONF_ACCESS_TOKEN, CONF_ROOM_ID, CONF_ROOM_TITLE, entry_config
 
 _LOGGER = logging.getLogger(__name__)
 
-MESSAGE_LIMIT = 5
+MESSAGE_LIMIT = 25
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    """Set up Cisco Webex Teams chat room sensors from a config entry."""
+    """Set up Cisco Webex Teams Plus chat room sensors from a config entry."""
     config = entry_config(entry)
     room_id = config.get(CONF_ROOM_ID)
-    if not room_id:
+    access_token = config.get(CONF_ACCESS_TOKEN)
+    if not room_id or not access_token:
+        _LOGGER.debug("Skipping Cisco Webex Teams Plus chatroom sensor without a room ID or access token")
         return
 
     async_add_entities(
         [
             CiscoWebexTeamsRoomSensor(
                 name=entry.title,
-                access_token=config[CONF_ACCESS_TOKEN],
+                access_token=access_token,
                 room_id=room_id,
+                configured_room_title=config.get(CONF_ROOM_TITLE),
             )
         ],
         True,
@@ -34,40 +37,43 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class CiscoWebexTeamsRoomSensor(SensorEntity):
-    """Represent a Cisco Webex Teams room for dashboard cards."""
+    """Represent a Cisco Webex Teams Plus room for dashboard cards."""
 
     _attr_icon = "mdi:chat"
+    _attr_should_poll = True
 
-    def __init__(self, name, access_token, room_id):
+    def __init__(self, name, access_token, room_id, configured_room_title=None):
         """Initialize the room sensor."""
-        self._api = WebexTeamsAPI(access_token=access_token)
+        self._api = WebexAPI(access_token=access_token)
         self._attr_name = f"{name} Chatroom"
-        self._attr_unique_id = f"{room_id}_chatroom"
+        self._attr_unique_id = room_id
         self._room_id = room_id
-        self._available = False
-        self._room_title = None
+        self._available = True
+        self._room_title = configured_room_title
         self._latest_message = None
         self._messages = []
+        self._people = []
 
     async def async_update(self):
         """Fetch room details and recent messages."""
         try:
-            room, messages = await self.hass.async_add_executor_job(self._fetch_room)
+            room, messages, people = await self.hass.async_add_executor_job(self._fetch_room)
         except ApiError as ex:
-            _LOGGER.error("Error updating Cisco Webex Teams room %s: %s", self._room_id, ex)
+            _LOGGER.warning("Error updating Cisco Webex Teams Plus room %s: %s", self._room_id, ex)
             self._available = False
             return
 
         self._available = True
-        self._room_title = getattr(room, "title", None)
+        self._room_title = getattr(room, "title", None) or self._room_title
         self._messages = messages
-        self._latest_message = messages[0].get("text") if messages else None
+        self._people = people
+        self._latest_message = messages[-1].get("text") if messages else None
 
     def _fetch_room(self):
-        """Fetch room information and recent messages from Webex."""
+        """Fetch room information, recent messages, and memberships from Webex."""
         room = self._api.rooms.get(self._room_id)
         messages = []
-
+        people = []
         for message in self._api.messages.list(roomId=self._room_id, max=MESSAGE_LIMIT):
             messages.append(
                 {
@@ -80,7 +86,18 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
                 }
             )
 
-        return room, messages
+        messages.reverse()
+
+        for membership in self._api.memberships.list(roomId=self._room_id, max=100):
+            people.append(
+                {
+                    "id": getattr(membership, "personId", None),
+                    "email": getattr(membership, "personEmail", None),
+                    "display_name": getattr(membership, "personDisplayName", None),
+                }
+            )
+
+        return room, messages, people
 
     @property
     def available(self):
@@ -100,4 +117,6 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
             "room_title": self._room_title,
             "latest_message": self._latest_message,
             "messages": self._messages,
+            "people": self._people,
+            "people_count": len(self._people),
         }

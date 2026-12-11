@@ -1,4 +1,4 @@
-"""Notify platform for Cisco Webex Teams."""
+"""Notify platform for Cisco Webex Teams Plus."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import voluptuous as vol
 from homeassistant.components.notify import ATTR_TARGET, PLATFORM_SCHEMA, BaseNotificationService, NotifyEntity
 from homeassistant.const import CONF_NAME
 import homeassistant.helpers.config_validation as cv
-from webexteamssdk import ApiError, WebexTeamsAPI
+from webexpythonsdk import ApiError, WebexAPI
 
 from .const import (
     CONF_ACCESS_TOKEN,
@@ -31,7 +31,7 @@ ATTR_PERSON_ID = "person_id"
 PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend(
     {
         vol.Required(CONF_ACCESS_TOKEN): cv.string,
-        vol.Optional(CONF_NAME, default="Webex Teams"): cv.string,
+        vol.Optional(CONF_NAME, default="Cisco Webex Teams Plus"): cv.string,
         vol.Optional(CONF_ROOM_ID): cv.string,
         vol.Optional(CONF_PERSON_EMAIL): cv.string,
         vol.Optional(CONF_PERSON_ID): cv.string,
@@ -41,7 +41,7 @@ PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend(
 
 
 def get_service(hass, config, discovery_info=None):
-    """Get the Cisco Webex Teams notification service."""
+    """Get the Cisco Webex Teams Plus notification service."""
     return CiscoWebexTeamsNotificationService(
         access_token=config[CONF_ACCESS_TOKEN],
         default_room_id=config.get(CONF_ROOM_ID),
@@ -51,18 +51,21 @@ def get_service(hass, config, discovery_info=None):
 
 
 async def async_get_service(hass, config, discovery_info=None):
-    """Get the Cisco Webex Teams notification service asynchronously."""
+    """Get the Cisco Webex Teams Plus notification service asynchronously."""
     return get_service(hass, config, discovery_info)
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    """Set up Cisco Webex Teams notify service from a config entry."""
+    """Set up Cisco Webex Teams Plus notify service from a config entry."""
     config = entry_config(entry)
+    if not config.get(CONF_ACCESS_TOKEN):
+        _LOGGER.debug("Skipping notification entity without a Webex access token")
+        return
     async_add_entities(
         [
             CiscoWebexTeamsNotifyEntity(
                 name=entry.title,
-                access_token=config[CONF_ACCESS_TOKEN],
+                access_token=config.get(CONF_ACCESS_TOKEN),
                 default_room_id=config.get(CONF_ROOM_ID),
                 default_person_email=config.get(CONF_PERSON_EMAIL),
                 default_person_id=config.get(CONF_PERSON_ID),
@@ -76,7 +79,7 @@ class CiscoWebexTeamsSender:
 
     def __init__(self, access_token, default_room_id=None, default_person_email=None, default_person_id=None):
         """Initialize the sender."""
-        self._api = WebexTeamsAPI(access_token=access_token)
+        self._api = WebexAPI(access_token=access_token) if access_token else None
         self._default_room_id = default_room_id
         self._default_person_email = default_person_email
         self._default_person_id = default_person_id
@@ -109,7 +112,7 @@ class CiscoWebexTeamsSender:
         elif person_id:
             payload["toPersonId"] = person_id
         else:
-            _LOGGER.error("No Cisco Webex Teams room or person target configured")
+            _LOGGER.error("No Cisco Webex Teams Plus room or person target configured")
             return
 
         if markdown:
@@ -118,13 +121,16 @@ class CiscoWebexTeamsSender:
             payload["text"] = message
 
         try:
+            if self._api is None:
+                _LOGGER.error("A Webex access token is required for this notification")
+                return
             self._api.messages.create(**payload)
         except ApiError as ex:
-            _LOGGER.error("Error sending Cisco Webex Teams message: %s", ex)
+            _LOGGER.error("Error sending Cisco Webex Teams Plus message: %s", ex)
 
 
 class CiscoWebexTeamsNotificationService(BaseNotificationService):
-    """Legacy YAML notification service for Cisco Webex Teams."""
+    """Legacy YAML notification service for Cisco Webex Teams Plus."""
 
     def __init__(self, access_token, default_room_id=None, default_person_email=None, default_person_id=None):
         """Initialize the service."""
@@ -133,7 +139,7 @@ class CiscoWebexTeamsNotificationService(BaseNotificationService):
         )
 
     async def async_send_message(self, message="", **kwargs):
-        """Send a message to Cisco Webex Teams."""
+        """Send a message to Cisco Webex Teams Plus."""
         data = kwargs.get("data") or {}
         targets = kwargs.get(ATTR_TARGET)
 
@@ -145,7 +151,7 @@ class CiscoWebexTeamsNotificationService(BaseNotificationService):
 
 
 class CiscoWebexTeamsNotifyEntity(NotifyEntity):
-    """Config entry notification entity for Cisco Webex Teams."""
+    """Config entry notification entity for Cisco Webex Teams Plus."""
 
     _attr_has_entity_name = True
 
@@ -157,7 +163,7 @@ class CiscoWebexTeamsNotifyEntity(NotifyEntity):
         )
 
     async def async_send_message(self, message="", **kwargs):
-        """Send a message to Cisco Webex Teams."""
+        """Send a message to Cisco Webex Teams Plus."""
         data = kwargs.get("data") or {}
         targets = kwargs.get(ATTR_TARGET)
 

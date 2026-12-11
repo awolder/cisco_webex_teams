@@ -1,0 +1,79 @@
+{
+  "title": "Cisco Webex Teams Plus",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Cisco Webex Teams Plus",
+        "description": "Configure Webex OAuth credentials and callback URL. A default alert destination is optional.",
+        "data": {
+          "name": "Notify service name",
+          "oauth_client_id": "Webex OAuth client ID",
+          "oauth_client_secret": "Webex OAuth client secret",
+          "external_url": "Home Assistant external HTTPS URL",
+          "access_token": "Optional Webex access token for Home Assistant alerts",
+          "oauth_client_id": "Webex OAuth client ID",
+          "oauth_client_secret": "Webex OAuth client secret",
+          "oauth_scopes": "Webex OAuth scopes (space-separated)",
+          "oauth_redirect_uri": "OAuth callback URI: copy this exact URL into Webex",
+          "oauth_redirect_uri": "Webex OAuth callback URI (register this in Webex)",
+          "oauth_scopes": "Webex OAuth scopes (space-separated)",
+          "external_url": "Home Assistant HTTPS external origin",
+          "target_type": "Default target type",
+          "room_id": "Existing Webex room ID",
+          "room_title": "New Webex room title",
+          "person_email": "Webex user email address",
+          "person_id": "Webex user ID"
+        }
+      }
+    },
+    "options": {
+      "step": {
+        "init": {
+          "title": "Configure Cisco Webex Teams Plus destination",
+          "description": "Update alert destination or OAuth credentials. Register the callback URI in the Webex app.",
+          "data": {
+            "name": "Notify service name",
+            "access_token": "Webex access token",
+            "oauth_client_id": "Webex OAuth client ID",
+            "oauth_client_secret": "Webex OAuth client secret",
+            "external_url": "Home Assistant external HTTPS URL",
+            "oauth_client_id": "Webex OAuth client ID",
+            "oauth_client_secret": "Webex OAuth client secret",
+            "external_url": "Home Assistant external HTTPS URL",
+            "oauth_client_id": "Webex OAuth client ID",
+            "oauth_client_secret": "Webex OAuth client secret",
+            "external_url": "Home Assistant HTTPS external origin",
+            "target_type": "Default target type",
+            "room_id": "Existing Webex room ID",
+            "room_title": "New Webex room title",
+            "person_email": "Webex user email address",
+            "person_id": "Webex user ID"
+          }
+        }
+      }
+    },
+    "error": {
+      "room_required": "A room ID is required when the target type is room.",
+      "person_required": "A person email address or person ID is required when the target type is person.",
+      "room_title_required": "A room title is required when creating a new Webex room.",
+      "invalid_auth": "Invalid Webex access token.",
+      "oauth_credentials_required": "Both Webex OAuth client ID and client secret are required.",
+      "oauth_scopes_required": "At least one OAuth scope is required.",
+      "invalid_external_url": "Enter a valid HTTPS origin without a path, query, or fragment.",
+      "room_required": "A room ID is required when configuring a room target.",
+      "person_required": "A person email address or ID is required for a person target.",
+      "room_title_required": "A room title is required when creating a room.",
+      "oauth_credentials_required": "Both Webex OAuth client ID and client secret are required.",
+      "invalid_external_url": "Enter a valid HTTPS origin without a path, query, or fragment.",
+      "oauth_credentials_required": "Both Webex OAuth client ID and client secret are required.",
+      "invalid_external_url": "Enter a valid HTTPS origin without a path, query, or fragment.",
+      "invalid_external_url": "Enter an HTTPS origin without a path, query, or fragment.",
+      "access_token_required": "A Webex access token is required for this destination.",
+      "target_not_found": "The configured Webex room or person was not found.",
+      "cannot_connect": "Unable to connect to the Webex API."
+    },
+    "abort": {
+      "already_configured": "This Cisco Webex Teams Plus target is already configured."
+    }
+  }
+}
