@@ -9,6 +9,6 @@
   "categories": ["messaging_notifications.chat_apps"],
   "connectivity": ["cloud"],
   "iot_class": "cloud_polling",
-  "loggers": ["webexpythonsdk"],
+  "loggers": ["custom_components.cisco_webex_teams_plus", "webexpythonsdk"],
   "version": "0.1.0"
 }

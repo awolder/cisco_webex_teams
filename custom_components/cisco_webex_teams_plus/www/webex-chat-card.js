@@ -293,7 +293,7 @@ class WebexChatCard extends HTMLElement {
     if (!token || this._accessTokenExpiresAt <= Date.now() + 60000) {
       token = await this._authorizeBrowser();
     }
-    const client = globalThis.Webex.init({
+    const client = window.Webex.init({
       credentials: { access_token: token },
     });
     await client.ready;

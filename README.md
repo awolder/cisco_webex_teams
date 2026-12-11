@@ -41,6 +41,20 @@ A bot token is recommended for room alerts. A user token can be used when you wa
 
 After setup, open the integration's **Configure** menu to change the destination, switch to direct messages to yourself, or create a room.
 
+### Troubleshooting room sensor access
+
+The room sensor uses the access token saved in the integration configuration. It is separate from the browser OAuth token used by the dashboard chat card. If Webex returns `403 Forbidden`, check that the saved token belongs to an account or bot that is a member of the configured room and is authorized for message access. The integration logs whether the room lookup or message listing failed. To enable additional SDK diagnostics temporarily, add this to `configuration.yaml` and restart Home Assistant:
+
+```yaml
+logger:
+  default: warning
+  logs:
+    custom_components.cisco_webex_teams_plus: debug
+    webexpythonsdk: debug
+```
+
+SDK debug logs may contain request or response details. Review and redact them before sharing, and turn debug logging off after collecting the needed information. Never share the configured access token.
+
 ## Avoid the built-in Cisco Webex Teams integration
 
 Home Assistant also includes a built-in integration named **Cisco Webex Teams** with the domain `cisco_webex_teams`. Cisco Webex Teams Plus uses the separate domain `cisco_webex_teams_plus`.

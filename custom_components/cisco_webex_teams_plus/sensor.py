@@ -57,47 +57,57 @@ class CiscoWebexTeamsRoomSensor(SensorEntity):
     async def async_update(self):
         """Fetch room details and recent messages."""
         try:
-            room, messages, people = await self.hass.async_add_executor_job(self._fetch_room)
+            room, messages = await self.hass.async_add_executor_job(self._fetch_room)
         except ApiError as ex:
-            _LOGGER.warning("Error updating Cisco Webex Teams Plus room %s: %s", self._room_id, ex)
+            _LOGGER.warning(
+                "Error updating Cisco Webex Teams Plus room %s: %s. See preceding"
+                " Webex operation log for whether room lookup or message listing failed.",
+                self._room_id,
+                ex,
+            )
             self._available = False
             return
 
         self._available = True
         self._room_title = getattr(room, "title", None) or self._room_title
         self._messages = messages
-        self._people = people
         self._latest_message = messages[-1].get("text") if messages else None
 
     def _fetch_room(self):
         """Fetch room information, recent messages, and memberships from Webex."""
-        room = self._api.rooms.get(self._room_id)
-        messages = []
-        people = []
-        for message in self._api.messages.list(roomId=self._room_id, max=MESSAGE_LIMIT):
-            messages.append(
-                {
-                    "id": getattr(message, "id", None),
-                    "person_email": getattr(message, "personEmail", None),
-                    "person_id": getattr(message, "personId", None),
-                    "text": getattr(message, "text", None),
-                    "markdown": getattr(message, "markdown", None),
-                    "created": getattr(message, "created", None),
-                }
+        try:
+            room = self._api.rooms.get(self._room_id)
+        except ApiError as ex:
+            _LOGGER.error(
+                "Webex room lookup failed for room %s (HTTP %s)",
+                self._room_id,
+                getattr(getattr(ex, "response", None), "status_code", "unknown"),
             )
+            raise
+        messages = []
+        try:
+            for message in self._api.messages.list(roomId=self._room_id, max=MESSAGE_LIMIT):
+                messages.append(
+                    {
+                        "id": getattr(message, "id", None),
+                        "person_email": getattr(message, "personEmail", None),
+                        "person_id": getattr(message, "personId", None),
+                        "text": getattr(message, "text", None),
+                        "markdown": getattr(message, "markdown", None),
+                        "created": getattr(message, "created", None),
+                    }
+                )
+        except ApiError as ex:
+            _LOGGER.error(
+                "Webex message listing failed for room %s (HTTP %s)",
+                self._room_id,
+                getattr(getattr(ex, "response", None), "status_code", "unknown"),
+            )
+            raise
 
         messages.reverse()
 
-        for membership in self._api.memberships.list(roomId=self._room_id, max=100):
-            people.append(
-                {
-                    "id": getattr(membership, "personId", None),
-                    "email": getattr(membership, "personEmail", None),
-                    "display_name": getattr(membership, "personDisplayName", None),
-                }
-            )
-
-        return room, messages, people
+        return room, messages
 
     @property
     def available(self):

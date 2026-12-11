@@ -33,7 +33,6 @@ function loadCardClass(window = { customCards: [] }) {
     customElements: { define: (_name, klass) => { CardClass = klass; } },
     document,
     window,
-    globalThis: { Webex: window.Webex },
   });
   return CardClass;
 }
@@ -75,15 +74,15 @@ test("shows API errors instead of reporting an empty history", async () => {
 test("initializes the Webex SDK with an access-token credential object", async () => {
   let initOptions;
   const webexClient = { ready: Promise.resolve() };
-  const WebexChatCard = loadCardClass({
-    Webex: {
-      init: (options) => {
-        initOptions = options;
-        return webexClient;
-      },
+  const window = { Webex: {
+    init: (options) => {
+      initOptions = options;
+      return webexClient;
     },
-  });
+  } };
+  const WebexChatCard = loadCardClass(window);
   const card = new WebexChatCard();
+  card.window = window;
   card._accessToken = "token-value";
   card._accessTokenExpiresAt = Date.now() + 300000;
   const client = await card._createWebexClient();
