@@ -15,6 +15,7 @@ class WebexChatCard extends HTMLElement {
       placeholder: "Write a message",
       ...config,
     };
+    this._restoreCachedAccessToken();
   }
 
   set hass(hass) {
@@ -293,11 +294,43 @@ class WebexChatCard extends HTMLElement {
     if (!token || this._accessTokenExpiresAt <= Date.now() + 60000) {
       token = await this._authorizeBrowser();
     }
+
     const client = window.Webex.init({
       credentials: { access_token: token },
     });
     await client.ready;
     return client;
+  }
+
+  _tokenStorageKey() {
+    return `cisco-webex-teams-plus:${this.config.oauth_origin}:${this.config.room_id}`;
+  }
+
+  _restoreCachedAccessToken() {
+    try {
+      const cached = JSON.parse(window.sessionStorage.getItem(this._tokenStorageKey()) || "null");
+      if (cached?.access_token && Number(cached.expires_at) > Date.now() + 60000) {
+        this._accessToken = cached.access_token;
+        this._accessTokenExpiresAt = Number(cached.expires_at);
+      } else {
+        window.sessionStorage.removeItem(this._tokenStorageKey());
+      }
+    } catch {
+      this._accessToken = undefined;
+      this._accessTokenExpiresAt = 0;
+    }
+  }
+
+  _cacheAccessToken() {
+    try {
+      window.sessionStorage.setItem(this._tokenStorageKey(), JSON.stringify({
+        access_token: this._accessToken,
+        expires_at: this._accessTokenExpiresAt,
+      }));
+    } catch {
+      this._accessToken = undefined;
+      this._accessTokenExpiresAt = 0;
+    }
   }
 
   _loadSdk() {
@@ -357,6 +390,7 @@ class WebexChatCard extends HTMLElement {
         }
         this._accessToken = event.data.access_token;
         this._accessTokenExpiresAt = Date.now() + Number(event.data.expires_in || 3600) * 1000;
+        this._cacheAccessToken();
         resolve(this._accessToken);
       };
       window.addEventListener("message", onMessage);
