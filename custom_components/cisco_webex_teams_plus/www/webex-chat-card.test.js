@@ -105,3 +105,26 @@ test("loads the widget stylesheet and waits for an existing pending stylesheet",
   onLoad();
   await loaded;
 });
+
+test("places the widget in a sized Home Assistant card container", async () => {
+  const window = { customCards: [] };
+  const document = {
+    createElement: (tagName) => ({
+      tagName: tagName.toUpperCase(),
+      style: {},
+      setAttribute() {},
+      addEventListener() {},
+      appendChild() {},
+    }),
+  };
+  const WebexChatCard = loadCardClass(window, document);
+  const card = new WebexChatCard();
+  card.config = { height: "700px" };
+  card.appendChild = (child) => { card.homeAssistantCard = child; };
+
+  card._render();
+
+  assert.equal(card.homeAssistantCard.tagName, "HA-CARD");
+  assert.equal(card._widgetContainer.style.height, "700px");
+  assert.equal(card._widgetContainer.style.width, "100%");
+});

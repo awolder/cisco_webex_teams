@@ -26,6 +26,10 @@ class WebexChatCard extends HTMLElement {
 
   _render() {
     this.innerHTML = "";
+    const card = document.createElement("ha-card");
+    card.style.display = "block";
+    card.style.width = "100%";
+    card.style.overflow = "hidden";
     this._authStatus = document.createElement("p");
     this._authStatus.className = "webex-auth-status";
     this._authStatus.setAttribute("role", "status");
@@ -34,15 +38,17 @@ class WebexChatCard extends HTMLElement {
     this._authenticateButton.textContent = "Authenticate with Webex";
     this._authenticateButton.addEventListener("click", () => this._handleAuthenticateClick());
     this._widgetContainer = document.createElement("div");
-    this._widgetContainer.className = "webex-space-widget";
+    this._widgetContainer.id = `webex-space-widget-${Math.random().toString(36).slice(2)}`;
+    this._widgetContainer.className = "webexteams-widget";
     this._widgetContainer.style.height = this.config.height || "620px";
     this._widgetContainer.style.width = "100%";
     this._widgetContainer.style.minHeight = "620px";
     this._widgetContainer.style.position = "relative";
     this._widgetContainer.hidden = true;
-    this.appendChild(this._authStatus);
-    this.appendChild(this._authenticateButton);
-    this.appendChild(this._widgetContainer);
+    card.appendChild(this._authStatus);
+    card.appendChild(this._authenticateButton);
+    card.appendChild(this._widgetContainer);
+    this.appendChild(card);
     this._renderAuthState();
   }
 
