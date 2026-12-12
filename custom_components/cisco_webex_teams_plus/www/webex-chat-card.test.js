@@ -22,7 +22,7 @@ test("starts the official space widget in message-only mode for the configured r
   const widgetInstance = { spaceWidget: (config) => { widgetConfig = config; } };
   const window = {
     customCards: [],
-    Webex: { widget: () => widgetInstance },
+    webex: { widget: () => widgetInstance },
   };
   const document = {
     querySelector: () => ({ onload: null }),
@@ -67,4 +67,24 @@ test("does not open authentication automatically when no valid token exists", ()
 
   assert.equal(card._authenticateButton.hidden, false);
   assert.match(card._authStatus.textContent, /Sign in to Webex/);
+});
+
+test("uses the lowercase webex global exposed by the official widget bundle", async () => {
+  const widgetInstance = { spaceWidget() {} };
+  const window = { customCards: [], webex: { widget: () => widgetInstance } };
+  const WebexChatCard = loadCardClass(window, { querySelector: () => ({}) });
+  const card = new WebexChatCard();
+  card._hass = {};
+  card.config = { room_id: "room-123" };
+  card._widgetContainer = { style: {}, setAttribute() {} };
+  card._authenticateButton = { hidden: false };
+  card._authStatus = { textContent: "", setAttribute() {} };
+  card._accessToken = "token";
+  card._accessTokenExpiresAt = Date.now() + 300000;
+  card._loadWidgetAssets = async () => {};
+
+  await card._initializeWidget();
+
+  assert.equal(card._widget, widgetInstance);
+  assert.equal(card._widgetReady, true);
 });

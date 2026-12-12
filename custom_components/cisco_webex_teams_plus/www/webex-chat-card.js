@@ -52,10 +52,10 @@ class WebexChatCard extends HTMLElement {
     this._widgetLoading = true;
     try {
       await this._loadWidgetAssets();
-      if (!window.Webex?.widget) {
+      if (!window.webex?.widget) {
         throw new Error("The Webex Space Widget did not load correctly.");
       }
-      this._widget = window.Webex.widget(this._widgetContainer);
+      this._widget = window.webex.widget(this._widgetContainer);
       this._widget.spaceWidget({
         accessToken: this._accessToken,
         destinationType: "spaceId",
@@ -123,7 +123,7 @@ class WebexChatCard extends HTMLElement {
   }
 
   _loadScript(src) {
-    if (window.Webex?.widget) return Promise.resolve();
+    if (window.webex?.widget) return Promise.resolve();
     if (window.__webexSpaceWidgetPromise) return window.__webexSpaceWidgetPromise;
     window.__webexSpaceWidgetPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
