@@ -93,7 +93,7 @@ entities:
     name: Latest Webex message
 ```
 
-A custom dashboard card is included at `/cisco_webex_teams_plus/webex-chat-card.js`. The integration registers this card with the Home Assistant frontend at startup. If your Home Assistant version does not load integration-provided frontend modules automatically, add it manually as a Lovelace resource:
+A custom dashboard card is included at `/cisco_webex_teams_plus/webex-chat-card.js`. It embeds the official Webex Space Widget. The card loads the widget bundle and stylesheet from Webex's CDN, then starts it in the configured room using message activity. The integration registers the card with the Home Assistant frontend at startup. If your Home Assistant version does not load integration-provided frontend modules automatically, add it manually as a Lovelace resource:
 
 ```yaml
 url: /cisco_webex_teams_plus/webex-chat-card.js
@@ -113,7 +113,7 @@ title: HomeAssistant Notifications
 placeholder: Write a message to HomeAssistant Notifications
 ```
 
-The card starts OAuth in a popup through Home Assistant. Home Assistant keeps the OAuth client secret server-side, validates a one-time state cookie, and exchanges the authorization code. The short-lived user access token is returned only to the same-origin dashboard window and held in browser memory. The card uses the Webex Browser SDK to load history, send messages, and subscribe to new-message events. HTTPS is required.
+The card shows an **Authenticate with Webex** button when no valid tab-scoped token is available. Authentication starts only when the user clicks it; a valid cached token is reused when navigating away and back. Home Assistant keeps the OAuth client secret server-side, validates a one-time state cookie, and exchanges the authorization code. The short-lived user access token is returned only to the same-origin dashboard window and held in tab-scoped session storage until expiry. The widget's documented OAuth integration requires the `spark:all` scope. HTTPS is required.
 
 To post from a basic dashboard, create a Button card that calls the Plus action:
 
