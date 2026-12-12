@@ -35,7 +35,10 @@ class WebexChatCard extends HTMLElement {
     this._authenticateButton.addEventListener("click", () => this._handleAuthenticateClick());
     this._widgetContainer = document.createElement("div");
     this._widgetContainer.className = "webex-space-widget";
-    this._widgetContainer.style.minHeight = this.config.height || "620px";
+    this._widgetContainer.style.height = this.config.height || "620px";
+    this._widgetContainer.style.width = "100%";
+    this._widgetContainer.style.minHeight = "620px";
+    this._widgetContainer.style.position = "relative";
     this._widgetContainer.hidden = true;
     this.appendChild(this._authStatus);
     this.appendChild(this._authenticateButton);
@@ -111,13 +114,25 @@ class WebexChatCard extends HTMLElement {
   }
 
   _loadStyle(href) {
-    if (document.querySelector(`link[href="${href}"]`)) return Promise.resolve();
+    const existing = document.querySelector(`link[href="${href}"]`);
+    if (existing) {
+      if (existing.sheet) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        existing.addEventListener("load", resolve, { once: true });
+        existing.addEventListener(
+          "error",
+          () => reject(new Error("Unable to load the Webex Space Widget styles.")),
+          { once: true },
+        );
+      });
+    }
     return new Promise((resolve, reject) => {
       const link = document.createElement("link");
       link.rel = "stylesheet";
       link.href = href;
       link.onload = resolve;
       link.onerror = () => reject(new Error("Unable to load the Webex Space Widget styles."));
+      window.__webexSpaceWidgetStyle = link;
       document.head.appendChild(link);
     });
   }

@@ -88,3 +88,20 @@ test("uses the lowercase webex global exposed by the official widget bundle", as
   assert.equal(card._widget, widgetInstance);
   assert.equal(card._widgetReady, true);
 });
+
+test("loads the widget stylesheet and waits for an existing pending stylesheet", async () => {
+  let onLoad;
+  const existingLink = {
+    sheet: null,
+    addEventListener: (name, callback) => {
+      if (name === "load") onLoad = callback;
+    },
+  };
+  const window = { customCards: [] };
+  const document = { querySelector: () => existingLink };
+  const WebexChatCard = loadCardClass(window, document);
+  const card = new WebexChatCard();
+  const loaded = card._loadStyle("https://example.test/widget.css");
+  onLoad();
+  await loaded;
+});
