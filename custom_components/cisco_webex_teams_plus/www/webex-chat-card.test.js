@@ -116,6 +116,18 @@ test("loads the widget stylesheet and waits for an existing pending stylesheet",
   assert.equal(fetchCount, 1);
 });
 
+test("loads the latest Webex Space Widget stylesheet", async () => {
+  const WebexChatCard = loadCardClass();
+  const card = new WebexChatCard();
+  const urls = [];
+  card._loadStyle = async (url) => urls.push(url);
+  card._loadScript = async (url) => urls.push(url);
+
+  await card._loadWidgetAssets();
+
+  assert.ok(urls.includes("https://code.s4d.io/widget-space/latest/main.css"));
+});
+
 test("places the widget in a sized Home Assistant card container", async () => {
   const window = { customCards: [] };
   const document = {

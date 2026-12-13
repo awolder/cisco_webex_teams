@@ -120,7 +120,7 @@ class WebexChatCard extends HTMLElement {
 
   async _loadWidgetAssets() {
     await Promise.all([
-      this._loadStyle("https://code.s4d.io/widget-space/production/main.css"),
+      this._loadStyle("https://code.s4d.io/widget-space/latest/main.css"),
       this._loadScript("https://code.s4d.io/widget-space/production/bundle.js"),
     ]);
   }
