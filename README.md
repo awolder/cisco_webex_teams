@@ -93,7 +93,7 @@ entities:
     name: Latest Webex message
 ```
 
-A custom dashboard card is included at `/cisco_webex_teams_plus/webex-chat-card.js`. It embeds the official Webex Space Widget. The card loads the widget bundle and the `latest/main.css` stylesheet from Webex's CDN, then starts it in the configured room using message activity. The integration registers the card with the Home Assistant frontend at startup. If your Home Assistant version does not load integration-provided frontend modules automatically, add it manually as a Lovelace resource:
+A custom dashboard card is included at `/cisco_webex_teams_plus/webex-chat-card.js`. It embeds the official Webex Space Widget. The card loads the widget bundle and links the `latest/main.css` stylesheet from Webex's CDN inside the card's shadow root, then starts it in the configured room using message activity. The integration registers the card with the Home Assistant frontend at startup. If your Home Assistant version does not load integration-provided frontend modules automatically, add it manually as a Lovelace resource:
 
 ```yaml
 url: /cisco_webex_teams_plus/webex-chat-card.js

@@ -127,19 +127,14 @@ class WebexChatCard extends HTMLElement {
 
   _loadStyle(href) {
     if (this._widgetStylePromise) return this._widgetStylePromise;
-    this._widgetStylePromise = (async () => {
-      let css;
-      try {
-        const response = await fetch(href);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        css = await response.text();
-      } catch (error) {
-        throw new Error(`Unable to load the Webex Space Widget stylesheet: ${error.message}`);
-      }
-      const style = document.createElement("style");
-      style.textContent = css;
-      this.shadowRoot.insertBefore(style, this.shadowRoot.firstChild);
-    })();
+    this._widgetStylePromise = new Promise((resolve, reject) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      link.onload = resolve;
+      link.onerror = () => reject(new Error("Unable to load the Webex Space Widget stylesheet."));
+      this.shadowRoot.insertBefore(link, this.shadowRoot.firstChild);
+    });
     return this._widgetStylePromise;
   }
 

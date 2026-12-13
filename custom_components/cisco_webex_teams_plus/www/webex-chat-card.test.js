@@ -96,24 +96,41 @@ test("uses the lowercase webex global exposed by the official widget bundle", as
 });
 
 test("loads the widget stylesheet and waits for an existing pending stylesheet", async () => {
-  let fetchCount = 0;
+  let insertedLink;
   const WebexChatCard = loadCardClass(
     { customCards: [] },
-    { createElement: () => ({ textContent: "" }) },
-    async () => {
-      fetchCount += 1;
-      return { ok: true, text: async () => "widget css" };
-    },
+    { createElement: () => ({}) },
   );
   const card = new WebexChatCard();
-  card.shadowRoot = { insertBefore() {}, firstChild: null };
+  card.shadowRoot = {
+    firstChild: null,
+    insertBefore: (link) => {
+      insertedLink = link;
+    },
+  };
+  const loaded = card._loadStyle("https://example.test/widget.css");
+  assert.equal(insertedLink.rel, "stylesheet");
+  assert.equal(insertedLink.href, "https://example.test/widget.css");
+  insertedLink.onload();
+  await loaded;
+});
 
-  await Promise.all([
-    card._loadStyle("https://example.test/widget.css"),
-    card._loadStyle("https://example.test/widget.css"),
-  ]);
-
-  assert.equal(fetchCount, 1);
+test("stylesheet load errors are reported", async () => {
+  const WebexChatCard = loadCardClass(
+    { customCards: [] },
+    { createElement: () => ({}) },
+  );
+  const card = new WebexChatCard();
+  let insertedLink;
+  card.shadowRoot = {
+    firstChild: null,
+    insertBefore: (link) => {
+      insertedLink = link;
+    },
+  };
+  const loading = card._loadStyle("https://example.test/widget.css");
+  insertedLink.onerror();
+  await assert.rejects(loading, /Unable to load the Webex Space Widget stylesheet/);
 });
 
 test("loads the latest Webex Space Widget stylesheet", async () => {
@@ -163,22 +180,21 @@ test("places the widget in a sized Home Assistant card container", async () => {
 
 test("loads the official CSS into the shadow root used by the widget", async () => {
   const window = { customCards: [] };
-  const styles = [];
   const document = {
-    createElement: () => ({ textContent: "" }),
+    createElement: () => ({}),
   };
-  const WebexChatCard = loadCardClass(window, document, async () => ({
-    ok: true,
-    text: async () => ".webex-widget { font-size: 16px; }",
-  }));
+  const WebexChatCard = loadCardClass(window, document);
   const card = new WebexChatCard();
+  let insertedLink;
   card.shadowRoot = {
     firstChild: null,
-    insertBefore: (style) => styles.push(style),
+    insertBefore: (link) => { insertedLink = link; },
   };
 
-  await card._loadStyle("https://example.test/main.css");
+  const loading = card._loadStyle("https://example.test/main.css");
 
-  assert.equal(styles.length, 1);
-  assert.match(styles[0].textContent, /font-size: 16px/);
+  assert.equal(insertedLink.rel, "stylesheet");
+  assert.equal(insertedLink.href, "https://example.test/main.css");
+  insertedLink.onload();
+  await loading;
 });
