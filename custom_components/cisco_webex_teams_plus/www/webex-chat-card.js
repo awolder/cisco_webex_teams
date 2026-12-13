@@ -25,30 +25,35 @@ class WebexChatCard extends HTMLElement {
   }
 
   _render() {
-    this.innerHTML = "";
-    const card = document.createElement("ha-card");
-    card.style.display = "block";
-    card.style.width = "100%";
-    card.style.overflow = "hidden";
-    this._authStatus = document.createElement("p");
-    this._authStatus.className = "webex-auth-status";
-    this._authStatus.setAttribute("role", "status");
-    this._authenticateButton = document.createElement("button");
-    this._authenticateButton.type = "button";
-    this._authenticateButton.textContent = "Authenticate with Webex";
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host { display: block; }
+        ha-card { display: block; width: 100%; overflow: hidden; }
+        .webex-widget-host { width: 100%; height: ${this.config.height || "620px"}; }
+        .webex-auth-status { margin: 16px; font: 14px/1.4 sans-serif; }
+        .webex-authenticate { margin: 0 16px 16px; }
+      </style>
+      <ha-card>
+        <p class="webex-auth-status" role="status"></p>
+        <button class="webex-authenticate" type="button">Authenticate with Webex</button>
+        <div class="webex-widget-host" hidden></div>
+      </ha-card>
+    `;
+    this._widgetRoot = this.shadowRoot.querySelector(".webex-widget-host");
+    this._authStatus = this.shadowRoot.querySelector(".webex-auth-status");
+    this._authenticateButton = this.shadowRoot.querySelector(".webex-authenticate");
     this._authenticateButton.addEventListener("click", () => this._handleAuthenticateClick());
     this._widgetContainer = document.createElement("div");
     this._widgetContainer.id = `webex-space-widget-${Math.random().toString(36).slice(2)}`;
     this._widgetContainer.className = "webexteams-widget";
     this._widgetContainer.style.height = this.config.height || "620px";
     this._widgetContainer.style.width = "100%";
-    this._widgetContainer.style.minHeight = "620px";
+    this._widgetContainer.style.minHeight = this.config.height || "620px";
     this._widgetContainer.style.position = "relative";
     this._widgetContainer.hidden = true;
-    card.appendChild(this._authStatus);
-    card.appendChild(this._authenticateButton);
-    card.appendChild(this._widgetContainer);
-    this.appendChild(card);
+    this._widgetRoot.hidden = true;
+    this._widgetRoot.appendChild(this._widgetContainer);
     this._renderAuthState();
   }
 
@@ -75,6 +80,7 @@ class WebexChatCard extends HTMLElement {
         logLevel: "error",
       });
       this._widgetReady = true;
+      this._widgetRoot.hidden = false;
       this._widgetContainer.hidden = false;
       this._authenticateButton.hidden = true;
       this._authStatus.textContent = "";
@@ -120,27 +126,21 @@ class WebexChatCard extends HTMLElement {
   }
 
   _loadStyle(href) {
-    const existing = document.querySelector(`link[href="${href}"]`);
-    if (existing) {
-      if (existing.sheet) return Promise.resolve();
-      return new Promise((resolve, reject) => {
-        existing.addEventListener("load", resolve, { once: true });
-        existing.addEventListener(
-          "error",
-          () => reject(new Error("Unable to load the Webex Space Widget styles.")),
-          { once: true },
-        );
-      });
-    }
-    return new Promise((resolve, reject) => {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = href;
-      link.onload = resolve;
-      link.onerror = () => reject(new Error("Unable to load the Webex Space Widget styles."));
-      window.__webexSpaceWidgetStyle = link;
-      document.head.appendChild(link);
-    });
+    if (this._widgetStylePromise) return this._widgetStylePromise;
+    this._widgetStylePromise = (async () => {
+      let css;
+      try {
+        const response = await fetch(href);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        css = await response.text();
+      } catch (error) {
+        throw new Error(`Unable to load the Webex Space Widget stylesheet: ${error.message}`);
+      }
+      const style = document.createElement("style");
+      style.textContent = css;
+      this.shadowRoot.insertBefore(style, this.shadowRoot.firstChild);
+    })();
+    return this._widgetStylePromise;
   }
 
   _loadScript(src) {
@@ -238,6 +238,7 @@ class WebexChatCard extends HTMLElement {
   }
 
   _showError(error) {
+    this._widgetRoot.hidden = true;
     this._widgetContainer.hidden = true;
     this._authenticateButton.hidden = !this._hasValidAccessToken();
     this._authStatus.textContent = error?.message || "Unable to load the Webex Space Widget.";

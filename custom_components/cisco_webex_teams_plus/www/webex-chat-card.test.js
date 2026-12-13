@@ -5,13 +5,17 @@ import vm from "node:vm";
 
 const source = readFileSync(new URL("./webex-chat-card.js", import.meta.url), "utf8");
 
-function loadCardClass(window = { customCards: [] }, document = {}) {
+function loadCardClass(window = { customCards: [] }, document = {}, fetch = async () => ({
+  ok: true,
+  text: async () => ".webex-widget { font-size: 16px; }",
+})) {
   let CardClass;
   vm.runInNewContext(source, {
     HTMLElement: class {},
     customElements: { define: (_name, klass) => { CardClass = klass; } },
     document,
     window,
+    fetch,
     console,
   });
   return CardClass;
@@ -31,6 +35,7 @@ test("starts the official space widget in message-only mode for the configured r
   const card = new WebexChatCard();
   card._hass = {};
   card.config = { room_id: "room-123" };
+  card._widgetRoot = { hidden: true };
   card._widgetContainer = { setAttribute() {}, style: {}, hidden: true };
   card._authenticateButton = { hidden: false };
   card._authStatus = { textContent: "", setAttribute() {} };
@@ -76,6 +81,7 @@ test("uses the lowercase webex global exposed by the official widget bundle", as
   const card = new WebexChatCard();
   card._hass = {};
   card.config = { room_id: "room-123" };
+  card._widgetRoot = { hidden: true };
   card._widgetContainer = { style: {}, setAttribute() {} };
   card._authenticateButton = { hidden: false };
   card._authStatus = { textContent: "", setAttribute() {} };
@@ -90,20 +96,24 @@ test("uses the lowercase webex global exposed by the official widget bundle", as
 });
 
 test("loads the widget stylesheet and waits for an existing pending stylesheet", async () => {
-  let onLoad;
-  const existingLink = {
-    sheet: null,
-    addEventListener: (name, callback) => {
-      if (name === "load") onLoad = callback;
+  let fetchCount = 0;
+  const WebexChatCard = loadCardClass(
+    { customCards: [] },
+    { createElement: () => ({ textContent: "" }) },
+    async () => {
+      fetchCount += 1;
+      return { ok: true, text: async () => "widget css" };
     },
-  };
-  const window = { customCards: [] };
-  const document = { querySelector: () => existingLink };
-  const WebexChatCard = loadCardClass(window, document);
+  );
   const card = new WebexChatCard();
-  const loaded = card._loadStyle("https://example.test/widget.css");
-  onLoad();
-  await loaded;
+  card.shadowRoot = { insertBefore() {}, firstChild: null };
+
+  await Promise.all([
+    card._loadStyle("https://example.test/widget.css"),
+    card._loadStyle("https://example.test/widget.css"),
+  ]);
+
+  assert.equal(fetchCount, 1);
 });
 
 test("places the widget in a sized Home Assistant card container", async () => {
@@ -120,11 +130,43 @@ test("places the widget in a sized Home Assistant card container", async () => {
   const WebexChatCard = loadCardClass(window, document);
   const card = new WebexChatCard();
   card.config = { height: "700px" };
-  card.appendChild = (child) => { card.homeAssistantCard = child; };
+  card.attachShadow = () => {
+    card.shadowRoot = {
+      innerHTML: "",
+      querySelector: (selector) => selector === ".webex-widget-host"
+        ? { style: {}, appendChild() {} }
+        : { addEventListener() {}, setAttribute() {} },
+      insertBefore() {},
+      firstChild: null,
+    };
+    return card.shadowRoot;
+  };
 
   card._render();
 
-  assert.equal(card.homeAssistantCard.tagName, "HA-CARD");
+  assert.match(card.shadowRoot.innerHTML, /<ha-card>/);
   assert.equal(card._widgetContainer.style.height, "700px");
   assert.equal(card._widgetContainer.style.width, "100%");
+});
+
+test("loads the official CSS into the shadow root used by the widget", async () => {
+  const window = { customCards: [] };
+  const styles = [];
+  const document = {
+    createElement: () => ({ textContent: "" }),
+  };
+  const WebexChatCard = loadCardClass(window, document, async () => ({
+    ok: true,
+    text: async () => ".webex-widget { font-size: 16px; }",
+  }));
+  const card = new WebexChatCard();
+  card.shadowRoot = {
+    firstChild: null,
+    insertBefore: (style) => styles.push(style),
+  };
+
+  await card._loadStyle("https://example.test/main.css");
+
+  assert.equal(styles.length, 1);
+  assert.match(styles[0].textContent, /font-size: 16px/);
 });
