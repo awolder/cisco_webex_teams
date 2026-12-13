@@ -27,19 +27,23 @@ class WebexChatCard extends HTMLElement {
   _render() {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
-      <style>
-        :host { display: block; }
-        ha-card { display: block; width: 100%; overflow: hidden; }
-        .webex-widget-host { width: 100%; height: ${this.config.height || "620px"}; }
-        .webex-auth-status { margin: 16px; font: 14px/1.4 sans-serif; }
-        .webex-authenticate { margin: 0 16px 16px; }
-      </style>
       <ha-card>
         <p class="webex-auth-status" role="status"></p>
         <button class="webex-authenticate" type="button">Authenticate with Webex</button>
         <div class="webex-widget-host" hidden></div>
       </ha-card>
     `;
+    const cardStyles = new CSSStyleSheet();
+    cardStyles.replaceSync(`
+      :host { display: block; }
+      ha-card { display: block; width: 100%; padding: 0; overflow: visible; }
+      .webex-widget-host { display: block; width: 100%; height: ${this.config.height || "620px"}; overflow: auto; }
+      .webexteams-widget { display: flex; width: 100%; height: 100%; min-height: 100%; overflow: auto; font-size: initial; line-height: normal; }
+      .webexteams-widget, .webexteams-widget * { box-sizing: border-box; }
+      .webex-auth-status { margin: 16px; font: 14px/1.4 sans-serif; }
+      .webex-authenticate { margin: 0 16px 16px; }
+    `);
+    this.shadowRoot.adoptedStyleSheets = [cardStyles];
     this._widgetRoot = this.shadowRoot.querySelector(".webex-widget-host");
     this._authStatus = this.shadowRoot.querySelector(".webex-auth-status");
     this._authenticateButton = this.shadowRoot.querySelector(".webex-authenticate");
@@ -127,14 +131,20 @@ class WebexChatCard extends HTMLElement {
 
   _loadStyle(href) {
     if (this._widgetStylePromise) return this._widgetStylePromise;
-    this._widgetStylePromise = new Promise((resolve, reject) => {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = href;
-      link.onload = resolve;
-      link.onerror = () => reject(new Error("Unable to load the Webex Space Widget stylesheet."));
-      this.shadowRoot.insertBefore(link, this.shadowRoot.firstChild);
-    });
+    this._widgetStylePromise = (async () => {
+      const styles = new CSSStyleSheet();
+      try {
+        const response = await fetch(href);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        styles.replaceSync(await response.text());
+      } catch (error) {
+        throw new Error(`Unable to load the Webex Space Widget stylesheet: ${error.message}`);
+      }
+      this.shadowRoot.adoptedStyleSheets = [
+        ...this.shadowRoot.adoptedStyleSheets,
+        styles,
+      ];
+    })();
     return this._widgetStylePromise;
   }
 
