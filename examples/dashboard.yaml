@@ -1,12 +1,71 @@
-title: Webex Room
+##############################################################################
+# Webex Dashboard — example Lovelace configuration
+#
+# How to use
+# ----------
+# 1. In Home Assistant go to Settings → Dashboards → Add Dashboard.
+# 2. Choose "Start with an empty dashboard", enable "Show in sidebar".
+# 3. Open the new dashboard, click the ⋮ menu → Edit → Raw configuration editor.
+# 4. Paste this file (replacing the default content) and click Save.
+#
+# Before pasting, replace every placeholder marked with < > :
+#   <YOUR_HA_ORIGIN>   – the HTTPS origin of your HA instance,
+#                        e.g. https://homeassistant.local:8123
+#   <YOUR_ROOM_ID>     – the Webex space ID you copied from the Settings view
+#                        (use the Room Finder on the Webex Settings panel first)
+#
+# Authentication flow
+# -------------------
+# 1. Open the "Webex Settings" view (second tab) and click "Sign in to Webex".
+# 2. Complete the OAuth pop-up once.  The token is stored in localStorage and
+#    survives page reloads — you will not be prompted again until it expires.
+# 3. Switch to the "Webex Room" view — the chat widget loads automatically.
+##############################################################################
+
+title: Webex
+
 views:
-  - title: Webex
+
+  ##########################################################################
+  # View 1 — Chat room
+  # Embed one or more Webex spaces directly in your dashboard.
+  # The card auto-initialises as soon as a valid token is found in
+  # localStorage; no sign-in button is shown here.
+  ##########################################################################
+  - title: Webex Room
     path: webex-room
-    icon: mdi:web
+    icon: mdi:chat
     cards:
       - type: custom:webex-chat-card
-        room_id: "YOUR_WEBEX_ROOM_ID"
+        # The Webex space ID — copy it from the Room Finder on the Settings view.
+        room_id: "<YOUR_ROOM_ID>"
+
+        # The HA-relative path that starts the OAuth flow.
         oauth_url: "/api/cisco_webex_teams_plus/authorize"
-        oauth_origin: "https://homeassistant.domain.com"
-        title: HomeAssistant Notifications
-        placeholder: Write a message to HomeAssistant Notifications
+
+        # The HTTPS origin of your Home Assistant instance.
+        # Must match the external_url you configured in the integration.
+        oauth_origin: "<YOUR_HA_ORIGIN>"
+
+        # Optional: card header title shown above the widget.
+        title: "Webex — Team Notifications"
+
+        # Optional: height of the embedded chat widget (default 620px).
+        height: "620px"
+
+  ##########################################################################
+  # View 2 — Settings
+  # Provides authentication management and the Room Finder tool.
+  # Use this view to:
+  #   • Sign in to Webex (stores the token in localStorage)
+  #   • Refresh or revoke the token
+  #   • Browse all spaces you are a member of and copy their room IDs
+  ##########################################################################
+  - title: Webex Settings
+    path: webex-settings
+    icon: mdi:cog
+    cards:
+      - type: custom:webex-settings-panel
+        # No additional configuration is required.
+        # The panel reads the OAuth credentials from the integration config entry.
+

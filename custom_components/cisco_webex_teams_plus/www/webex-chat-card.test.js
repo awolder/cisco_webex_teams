@@ -14,11 +14,25 @@ function loadCardClass(window = { customCards: [] }, document = {}, fetch = asyn
   }
 }) {
   let CardClass;
+  const localStorageStore = {
+    _store: {},
+    getItem(k) { return this._store[k] ?? null; },
+    setItem(k, v) { this._store[k] = v; },
+    removeItem(k) { delete this._store[k]; },
+  };
+  const windowObj = {
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {},
+    localStorage: localStorageStore,
+    ...window,
+  };
   vm.runInNewContext(source, {
     HTMLElement: class {},
     customElements: { define: (_name, klass) => { CardClass = klass; } },
     document,
-    window,
+    window: windowObj,
+    StorageEvent: class StorageEvent { constructor() {} },
     fetch,
     CSSStyleSheet,
     console,
@@ -42,7 +56,6 @@ test("starts the official space widget in message-only mode for the configured r
   card.config = { room_id: "room-123" };
   card._widgetRoot = { hidden: true };
   card._widgetContainer = { setAttribute() {}, style: {}, hidden: true };
-  card._authenticateButton = { hidden: false };
   card._authStatus = { textContent: "", setAttribute() {} };
   card._accessToken = "test-access-token";
   card._accessTokenExpiresAt = Date.now() + 300000;
@@ -68,14 +81,12 @@ test("does not open authentication automatically when no valid token exists", ()
   const card = new WebexChatCard();
   card._hass = {};
   card._authStatus = { textContent: "" };
-  card._authenticateButton = { hidden: false };
   card._initializeWidget = () => {
     throw new Error("widget should not initialize without authentication");
   };
 
   card._renderAuthState();
 
-  assert.equal(card._authenticateButton.hidden, false);
   assert.match(card._authStatus.textContent, /Sign in to Webex/);
 });
 
@@ -88,7 +99,6 @@ test("uses the lowercase webex global exposed by the official widget bundle", as
   card.config = { room_id: "room-123" };
   card._widgetRoot = { hidden: true };
   card._widgetContainer = { style: {}, setAttribute() {} };
-  card._authenticateButton = { hidden: false };
   card._authStatus = { textContent: "", setAttribute() {} };
   card._accessToken = "token";
   card._accessTokenExpiresAt = Date.now() + 300000;

@@ -24,12 +24,29 @@ class WebexChatCard extends HTMLElement {
     return 6;
   }
 
+  connectedCallback() {
+    this._onStorage = (event) => {
+      if (event.key !== this._tokenStorageKey()) return;
+      this._restoreCachedAccessToken();
+      if (this._hasValidAccessToken() && !this._widgetReady) {
+        this._renderAuthState("Loading the Webex room…");
+      }
+    };
+    window.addEventListener("storage", this._onStorage);
+  }
+
+  disconnectedCallback() {
+    if (this._onStorage) {
+      window.removeEventListener("storage", this._onStorage);
+      this._onStorage = null;
+    }
+  }
+
   _render() {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
       <ha-card>
         <p class="webex-auth-status" role="status"></p>
-        <button class="webex-authenticate" type="button">Authenticate with Webex</button>
         <div class="webex-widget-host" hidden></div>
       </ha-card>
     `;
@@ -41,13 +58,10 @@ class WebexChatCard extends HTMLElement {
       .webexteams-widget { display: flex; width: 100%; height: 100%; min-height: 100%; overflow: auto; font-size: initial; line-height: normal; }
       .webexteams-widget, .webexteams-widget * { box-sizing: border-box; }
       .webex-auth-status { margin: 16px; font: 14px/1.4 sans-serif; }
-      .webex-authenticate { margin: 0 16px 16px; }
     `);
     this.shadowRoot.adoptedStyleSheets = [cardStyles];
     this._widgetRoot = this.shadowRoot.querySelector(".webex-widget-host");
     this._authStatus = this.shadowRoot.querySelector(".webex-auth-status");
-    this._authenticateButton = this.shadowRoot.querySelector(".webex-authenticate");
-    this._authenticateButton.addEventListener("click", () => this._handleAuthenticateClick());
     this._widgetContainer = document.createElement("div");
     this._widgetContainer.id = `webex-space-widget-${Math.random().toString(36).slice(2)}`;
     this._widgetContainer.className = "webexteams-widget";
@@ -86,7 +100,6 @@ class WebexChatCard extends HTMLElement {
       this._widgetReady = true;
       this._widgetRoot.hidden = false;
       this._widgetContainer.hidden = false;
-      this._authenticateButton.hidden = true;
       this._authStatus.textContent = "";
     } catch (error) {
       this._showError(error);
@@ -99,26 +112,11 @@ class WebexChatCard extends HTMLElement {
     return Boolean(this._accessToken && this._accessTokenExpiresAt > Date.now() + 60000);
   }
 
-  _renderAuthState(message = "Sign in to Webex to view this room.") {
-    if (!this._authStatus || !this._authenticateButton) return;
+  _renderAuthState(message = "Sign in to Webex via the Webex Settings panel to view this room.") {
+    if (!this._authStatus) return;
     this._authStatus.textContent = this._widgetReady ? "" : message;
-    this._authenticateButton.hidden = this._widgetReady || this._hasValidAccessToken();
     if (this._hasValidAccessToken() && !this._widgetReady && this._hass) {
       this._initializeWidget();
-    }
-  }
-
-  async _handleAuthenticateClick() {
-    this._authenticateButton.disabled = true;
-    this._authStatus.textContent = "Opening Webex sign-in…";
-    try {
-      await this._authorizeBrowser();
-      this._renderAuthState("Loading the Webex room…");
-      await this._initializeWidget();
-    } catch (error) {
-      this._renderAuthState(error?.message || "Unable to sign in to Webex.");
-    } finally {
-      if (!this._widgetReady) this._authenticateButton.disabled = false;
     }
   }
 
@@ -164,18 +162,23 @@ class WebexChatCard extends HTMLElement {
     return window.__webexSpaceWidgetPromise;
   }
 
+  /** Shared localStorage key used by both the chat card and the settings panel. */
+  static tokenStorageKey(oauthOrigin) {
+    return `cisco-webex-teams-plus:${oauthOrigin}:token`;
+  }
+
   _tokenStorageKey() {
-    return `cisco-webex-teams-plus:${this.config.oauth_origin}:${this.config.room_id}`;
+    return WebexChatCard.tokenStorageKey(this.config.oauth_origin);
   }
 
   _restoreCachedAccessToken() {
     try {
-      const cache = JSON.parse(window.sessionStorage.getItem(this._tokenStorageKey()) || "null");
+      const cache = JSON.parse(window.localStorage.getItem(this._tokenStorageKey()) || "null");
       if (cache?.access_token && Number(cache.expires_at) > Date.now() + 60000) {
         this._accessToken = cache.access_token;
         this._accessTokenExpiresAt = Number(cache.expires_at);
       } else {
-        window.sessionStorage.removeItem(this._tokenStorageKey());
+        window.localStorage.removeItem(this._tokenStorageKey());
         this._accessToken = undefined;
         this._accessTokenExpiresAt = 0;
       }
@@ -185,67 +188,9 @@ class WebexChatCard extends HTMLElement {
     }
   }
 
-  _cacheAccessToken() {
-    try {
-      window.sessionStorage.setItem(this._tokenStorageKey(), JSON.stringify({
-        access_token: this._accessToken,
-        expires_at: this._accessTokenExpiresAt,
-      }));
-    } catch {
-      this._accessToken = undefined;
-      this._accessTokenExpiresAt = 0;
-    }
-  }
-
-  _authorizeBrowser() {
-    if (this._accessToken && this._accessTokenExpiresAt > Date.now() + 60000) {
-      return Promise.resolve(this._accessToken);
-    }
-    if (this._authPromise) return this._authPromise;
-
-    this._authPromise = new Promise((resolve, reject) => {
-      const oauthUrl = new URL(this.config.oauth_url, this.config.oauth_origin);
-      if (oauthUrl.origin !== window.location.origin) {
-        this._authPromise = null;
-        reject(new Error("Webex OAuth URL must be on the Home Assistant dashboard origin."));
-        return;
-      }
-      const popup = window.open(oauthUrl.toString(), "webex-oauth", "popup,width=700,height=800");
-      if (!popup) {
-        this._authPromise = null;
-        reject(new Error("Allow pop-ups to sign in to Webex."));
-        return;
-      }
-
-      const timeout = window.setTimeout(() => {
-        window.removeEventListener("message", onMessage);
-        this._authPromise = null;
-        reject(new Error("Webex sign-in timed out."));
-      }, 180000);
-      const onMessage = (event) => {
-        if (event.origin !== oauthUrl.origin || event.source !== popup || event.data?.type !== "webex-oauth-result") return;
-        window.clearTimeout(timeout);
-        window.removeEventListener("message", onMessage);
-        this._authPromise = null;
-        if (event.data.error) {
-          reject(new Error(event.data.error));
-          return;
-        }
-        this._accessToken = event.data.access_token;
-        this._accessTokenExpiresAt = Date.now() + Number(event.data.expires_in || 3600) * 1000;
-        this._cacheAccessToken();
-        this._renderAuthState();
-        resolve(this._accessToken);
-      };
-      window.addEventListener("message", onMessage);
-    });
-    return this._authPromise;
-  }
-
   _showError(error) {
     this._widgetRoot.hidden = true;
     this._widgetContainer.hidden = true;
-    this._authenticateButton.hidden = !this._hasValidAccessToken();
     this._authStatus.textContent = error?.message || "Unable to load the Webex Space Widget.";
     this._authStatus.setAttribute("role", "alert");
   }

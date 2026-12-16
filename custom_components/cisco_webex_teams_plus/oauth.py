@@ -37,6 +37,7 @@ async def async_register_oauth(hass) -> None:
     hass.http.register_view(WebexOAuthView())
     hass.http.register_view(WebexOAuthAuthorizeView())
     hass.http.register_view(WebexOAuthCallbackView())
+    hass.http.register_view(WebexRoomsView())
 
 
 class WebexOAuthLegacyView(HomeAssistantView):
@@ -297,3 +298,46 @@ class WebexOAuthView(HomeAssistantView):
         if any(not config.get(key) for key in required):
             raise web.HTTPServiceUnavailable(text="Webex OAuth is not configured")
         return config
+
+
+WEBEX_ROOMS_URL = f"{OAUTH_BASE_URL}/rooms"
+WEBEX_ROOMS_MAX = 1000
+
+
+class WebexRoomsView(HomeAssistantView):
+    """Proxy the Webex rooms list to the browser using the user's OAuth token.
+
+    The browser sends its short-lived access token in the Authorization header;
+    this view forwards it to the Webex API and returns the room list.  No token
+    is stored server-side — the browser owns it in localStorage.
+    """
+
+    url = f"/api/{DOMAIN}/rooms"
+    name = f"api:{DOMAIN}:rooms"
+    requires_auth = False
+
+    async def get(self, request):
+        """Return the list of Webex rooms for the supplied bearer token."""
+        auth_header = request.headers.get("Authorization", "")
+        if not auth_header.startswith("Bearer "):
+            raise web.HTTPUnauthorized(text="Missing Webex bearer token")
+        token = auth_header[len("Bearer "):]
+        if not token:
+            raise web.HTTPUnauthorized(text="Empty Webex bearer token")
+
+        session = async_get_clientsession(request.app["hass"])
+        async with session.get(
+            WEBEX_ROOMS_URL,
+            headers={"Authorization": f"Bearer {token}"},
+            params={"max": str(WEBEX_ROOMS_MAX), "sortBy": "lastactivity"},
+        ) as resp:
+            if resp.status == 401:
+                raise web.HTTPUnauthorized(text="Webex token is invalid or expired")
+            if resp.status != 200:
+                _LOGGER.error("Webex rooms API returned HTTP %s", resp.status)
+                raise web.HTTPBadGateway(text=f"Webex API error: HTTP {resp.status}")
+            data = await resp.json()
+
+        response = web.json_response(data)
+        response.headers["Cache-Control"] = "no-store"
+        return response
