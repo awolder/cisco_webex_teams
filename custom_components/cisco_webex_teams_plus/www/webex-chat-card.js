@@ -1,3 +1,35 @@
+// The Webex Space Widget injects most of its CSS into document.head and (being
+// React 16) listens for events on document. Neither crosses the shadow roots
+// Home Assistant nests cards in, so the widget must run in its own document.
+// Bump the version whenever webex-space-widget.html changes.
+const WIDGET_FRAME_URL = "/cisco_webex_teams_plus/webex-space-widget.html?v=1";
+const SIGN_IN_MESSAGE = "Sign in to Webex via the Webex Settings panel to view this room.";
+const DEFAULT_HEIGHT = "620px";
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 2;
+
+/** Read the zoom factor, keeping it within limits rather than failing the
+ *  whole card (the editor passes values like 0.2 while typing 0.25). */
+function cardZoom(value) {
+  if (value === undefined || value === null || value === "") return 1;
+  const zoom = Number(value);
+  if (!Number.isFinite(zoom)) {
+    throw new Error(`Webex Chat Card: zoom must be a number from ${MIN_ZOOM} to ${MAX_ZOOM}`);
+  }
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+}
+
+/** Turn 300 or "300" into "300px"; pass other CSS lengths through. */
+function cssLength(name, value, fallback) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const text = String(value).trim();
+  const length = /^\d+(\.\d+)?$/.test(text) ? `${text}px` : text;
+  if (!CSS.supports("width", length)) {
+    throw new Error(`Webex Chat Card: ${name} must be a CSS size such as 300, "300px" or "50vh"`);
+  }
+  return length;
+}
+
 class WebexChatCard extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config !== "object") {
@@ -10,156 +42,205 @@ class WebexChatCard extends HTMLElement {
       throw new Error("Webex Chat Card requires oauth_url and oauth_origin");
     }
 
+    const width = cssLength("width", config.width, "100%");
+    const height = cssLength("height", config.height, DEFAULT_HEIGHT);
+    const zoom = cardZoom(config.zoom);
+
+    const previous = this.config;
     this.config = { title: "Webex", ...config };
+    this._size = { width, height, zoom };
     this._restoreCachedAccessToken();
+    if (this._widgetRoot) {
+      // Resizing must not reload the room, so only a new room or login does.
+      if (
+        previous.room_id !== config.room_id ||
+        previous.oauth_origin !== config.oauth_origin
+      ) this._removeFrame();
+      this._update();
+    }
+  }
+
+  /** Fields shown in the dashboard's visual card editor. */
+  static getConfigForm() {
+    const labels = {
+      room_id: "Room ID",
+      title: "Title",
+      width: "Maximum width",
+      height: "Height",
+      zoom: "Zoom",
+      oauth_url: "Sign-in URL",
+      oauth_origin: "Home Assistant URL",
+    };
+    const helpers = {
+      width: "For example 300px or 80%. Leave empty to fill the column.",
+      height: "For example 400px or 60vh. Ignored when the Layout tab sets a number of rows.",
+      zoom: "Use less than 1 to fit the room into a narrow column.",
+    };
+    return {
+      schema: [
+        { name: "room_id", required: true, selector: { text: {} } },
+        { name: "title", selector: { text: {} } },
+        { name: "width", selector: { text: {} } },
+        { name: "height", selector: { text: {} } },
+        { name: "zoom", selector: { number: { min: MIN_ZOOM, max: MAX_ZOOM, step: 0.05, mode: "box" } } },
+        { name: "oauth_url", required: true, selector: { text: {} } },
+        { name: "oauth_origin", required: true, selector: { text: {} } },
+      ],
+      computeLabel: (field) => labels[field.name],
+      computeHelper: (field) => helpers[field.name],
+    };
+  }
+
+  /** Sizing limits for sections dashboards (12 columns per section). */
+  getGridOptions() {
+    return { columns: 12, min_columns: 3, rows: "auto", min_rows: 3 };
   }
 
   set hass(hass) {
     this._hass = hass;
-    if (!this._widgetContainer) this._render();
-    this._renderAuthState();
+    if (!this._widgetRoot) {
+      this._render();
+      this._update();
+    }
   }
 
   getCardSize() {
-    return 6;
+    const pixels = /^([\d.]+)px$/.exec(this._size?.height || DEFAULT_HEIGHT);
+    return pixels ? Math.max(1, Math.ceil(Number(pixels[1]) / 50)) : 12;
   }
 
   connectedCallback() {
     this._onStorage = (event) => {
-      if (event.key !== this._tokenStorageKey()) return;
-      this._restoreCachedAccessToken();
-      if (this._hasValidAccessToken() && !this._widgetReady) {
-        this._renderAuthState("Loading the Webex room…");
-      }
+      if (event.key === this._tokenStorageKey()) this._refreshToken();
     };
+    this._onMessage = (event) => this._handleFrameMessage(event);
     window.addEventListener("storage", this._onStorage);
+    window.addEventListener("message", this._onMessage);
+    // Catch a sign-in or sign-out that happened while the card was detached.
+    if (this._widgetRoot) this._refreshToken();
   }
 
   disconnectedCallback() {
-    if (this._onStorage) {
-      window.removeEventListener("storage", this._onStorage);
-      this._onStorage = null;
-    }
+    window.removeEventListener("storage", this._onStorage);
+    window.removeEventListener("message", this._onMessage);
   }
 
   _render() {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
+      <style>
+        :host { display: block; }
+        ha-card { display: flex; flex-direction: column; box-sizing: border-box;
+                  margin-inline: auto; overflow: hidden; }
+        .webex-widget-host { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+        /* Pinned to the host's corner so its size never depends on how the
+           browser resolves percentage heights inside a flex item. */
+        .webex-widget-host iframe { position: absolute; top: 0; left: 0; display: block;
+                                    border: 0; transform-origin: 0 0; }
+        .webex-auth-status { margin: 16px; font: 14px/1.4 sans-serif; }
+        [hidden] { display: none !important; }
+      </style>
       <ha-card>
         <p class="webex-auth-status" role="status"></p>
-        <div class="webex-widget-host" hidden></div>
+        <div class="webex-widget-host"></div>
       </ha-card>
     `;
-    const cardStyles = new CSSStyleSheet();
-    cardStyles.replaceSync(`
-      :host { display: block; }
-      ha-card { display: block; width: 100%; padding: 0; overflow: visible; }
-      .webex-widget-host { display: block; width: 100%; height: ${this.config.height || "620px"}; overflow: auto; }
-      .webexteams-widget { display: flex; width: 100%; height: 100%; min-height: 100%; overflow: auto; font-size: initial; line-height: normal; }
-      .webexteams-widget, .webexteams-widget * { box-sizing: border-box; }
-      .webex-auth-status { margin: 16px; font: 14px/1.4 sans-serif; }
-    `);
-    this.shadowRoot.adoptedStyleSheets = [cardStyles];
+    this._cardElement = this.shadowRoot.querySelector("ha-card");
     this._widgetRoot = this.shadowRoot.querySelector(".webex-widget-host");
     this._authStatus = this.shadowRoot.querySelector(".webex-auth-status");
-    this._widgetContainer = document.createElement("div");
-    this._widgetContainer.id = `webex-space-widget-${Math.random().toString(36).slice(2)}`;
-    this._widgetContainer.className = "webexteams-widget";
-    this._widgetContainer.style.height = this.config.height || "620px";
-    this._widgetContainer.style.width = "100%";
-    this._widgetContainer.style.minHeight = this.config.height || "620px";
-    this._widgetContainer.style.position = "relative";
-    this._widgetContainer.hidden = true;
-    this._widgetRoot.hidden = true;
-    this._widgetRoot.appendChild(this._widgetContainer);
-    this._renderAuthState();
   }
 
-  async _initializeWidget() {
-    if (!this._hass || this._widgetReady || this._widgetLoading) return;
+  /** Apply the configured size without reloading the widget. */
+  _applySize() {
+    const { width, height, zoom } = this._size;
+    const rows = this.config.grid_options?.rows;
+    // In a sections dashboard an explicit row count decides the height.
+    const cardHeight = typeof rows === "number"
+      ? `calc(${rows} * (var(--row-height, 56px) + var(--row-gap, 8px)) - var(--row-gap, 8px))`
+      : height;
+    this._cardElement.style.maxWidth = width;
+    // Size the card even while it only shows the sign-in hint.
+    this._cardElement.style.height = cardHeight;
+    if (this._frame) {
+      // Lay the widget out larger (or smaller), then scale it to fit the card.
+      this._frame.style.width = `${100 / zoom}%`;
+      this._frame.style.height = `${100 / zoom}%`;
+      this._frame.style.transform = zoom === 1 ? "" : `scale(${zoom})`;
+    }
+  }
+
+  /** Show the widget when signed in, or the sign-in hint otherwise. */
+  _update() {
     if (!this._hasValidAccessToken()) {
-      this._renderAuthState();
+      this._removeFrame();
+      this._applySize();
+      this._setStatus(SIGN_IN_MESSAGE);
       return;
     }
-    this._widgetLoading = true;
-    try {
-      await this._loadWidgetAssets();
-      if (!window.webex?.widget) {
-        throw new Error("The Webex Space Widget did not load correctly.");
-      }
-      this._widget = window.webex.widget(this._widgetContainer);
-      this._widget.spaceWidget({
-        accessToken: this._accessToken,
-        destinationType: "spaceId",
-        destinationId: this.config.room_id,
-        initialActivity: "message",
-        spaceActivities: { files: false, meet: false, message: true, people: false },
-        secondaryActivitiesFullWidth: true,
-        logLevel: "error",
-      });
-      this._widgetReady = true;
-      this._widgetRoot.hidden = false;
-      this._widgetContainer.hidden = false;
-      this._authStatus.textContent = "";
-    } catch (error) {
-      this._showError(error);
-    } finally {
-      this._widgetLoading = false;
+    if (this._frame) {
+      this._applySize();
+      return;
     }
+    this._setStatus("Loading the Webex room…");
+    const frame = document.createElement("iframe");
+    frame.title = this.config.title;
+    frame.allow = "clipboard-write; fullscreen";
+    frame.src = WIDGET_FRAME_URL;
+    this._frame = frame;
+    this._applySize();
+    this._widgetRoot.appendChild(frame);
+  }
+
+  _refreshToken() {
+    const previous = this._accessToken;
+    this._restoreCachedAccessToken();
+    if (!this._widgetRoot) return;
+    if (this._accessToken !== previous) this._removeFrame();
+    this._update();
+  }
+
+  _removeFrame() {
+    this._frame?.remove();
+    this._frame = undefined;
+  }
+
+  _handleFrameMessage(event) {
+    if (
+      !this._frame ||
+      event.source !== this._frame.contentWindow ||
+      event.origin !== window.location.origin
+    ) return;
+
+    switch (event.data?.type) {
+      // Also sent again if the browser reloads the frame after a DOM move.
+      case "webex-widget-ready":
+        this._frame.contentWindow.postMessage(
+          {
+            type: "webex-widget-init",
+            accessToken: this._accessToken,
+            roomId: this.config.room_id,
+          },
+          window.location.origin,
+        );
+        break;
+      case "webex-widget-started":
+        this._setStatus("");
+        break;
+      case "webex-widget-error":
+        this._frame.hidden = true;
+        this._setStatus(event.data.message, "alert");
+        break;
+    }
+  }
+
+  _setStatus(message, role = "status") {
+    this._authStatus.textContent = message;
+    this._authStatus.hidden = !message;
+    this._authStatus.setAttribute("role", role);
   }
 
   _hasValidAccessToken() {
     return Boolean(this._accessToken && this._accessTokenExpiresAt > Date.now() + 60000);
-  }
-
-  _renderAuthState(message = "Sign in to Webex via the Webex Settings panel to view this room.") {
-    if (!this._authStatus) return;
-    this._authStatus.textContent = this._widgetReady ? "" : message;
-    if (this._hasValidAccessToken() && !this._widgetReady && this._hass) {
-      this._initializeWidget();
-    }
-  }
-
-  async _loadWidgetAssets() {
-    await Promise.all([
-      this._loadStyle("https://code.s4d.io/widget-space/latest/main.css"),
-      this._loadScript("https://code.s4d.io/widget-space/production/bundle.js"),
-    ]);
-  }
-
-  _loadStyle(href) {
-    if (this._widgetStylePromise) return this._widgetStylePromise;
-    this._widgetStylePromise = (async () => {
-      const styles = new CSSStyleSheet();
-      try {
-        const response = await fetch(href);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        styles.replaceSync(await response.text());
-      } catch (error) {
-        throw new Error(`Unable to load the Webex Space Widget stylesheet: ${error.message}`);
-      }
-      this.shadowRoot.adoptedStyleSheets = [
-        ...this.shadowRoot.adoptedStyleSheets,
-        styles,
-      ];
-    })();
-    return this._widgetStylePromise;
-  }
-
-  _loadScript(src) {
-    if (window.webex?.widget) return Promise.resolve();
-    if (window.__webexSpaceWidgetPromise) return window.__webexSpaceWidgetPromise;
-    window.__webexSpaceWidgetPromise = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = src;
-      script.onload = resolve;
-      script.onerror = () => {
-        window.__webexSpaceWidgetPromise = null;
-        reject(new Error("Unable to load the Webex Space Widget."));
-      };
-      document.head.appendChild(script);
-    });
-    return window.__webexSpaceWidgetPromise;
   }
 
   /** Shared localStorage key used by both the chat card and the settings panel. */
@@ -172,6 +253,8 @@ class WebexChatCard extends HTMLElement {
   }
 
   _restoreCachedAccessToken() {
+    this._accessToken = undefined;
+    this._accessTokenExpiresAt = 0;
     try {
       const cache = JSON.parse(window.localStorage.getItem(this._tokenStorageKey()) || "null");
       if (cache?.access_token && Number(cache.expires_at) > Date.now() + 60000) {
@@ -179,20 +262,10 @@ class WebexChatCard extends HTMLElement {
         this._accessTokenExpiresAt = Number(cache.expires_at);
       } else {
         window.localStorage.removeItem(this._tokenStorageKey());
-        this._accessToken = undefined;
-        this._accessTokenExpiresAt = 0;
       }
     } catch {
-      this._accessToken = undefined;
-      this._accessTokenExpiresAt = 0;
+      // Unreadable cache: treat as signed out.
     }
-  }
-
-  _showError(error) {
-    this._widgetRoot.hidden = true;
-    this._widgetContainer.hidden = true;
-    this._authStatus.textContent = error?.message || "Unable to load the Webex Space Widget.";
-    this._authStatus.setAttribute("role", "alert");
   }
 }
 

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Webex space</title>
+    <link rel="stylesheet" href="https://code.s4d.io/widget-space/production/main.css">
+    <style>
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #fff; }
+      #webex-space { width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="webex-space" class="webexteams-widget"></div>
+    <script src="https://code.s4d.io/widget-space/production/bundle.js"></script>
+    <script>
+      // The card supplies the token and room by postMessage so that neither
+      // ever appears in a URL. Only the same-origin parent is trusted.
+      (() => {
+        const origin = window.location.origin;
+        const send = (message) => window.parent.postMessage(message, origin);
+        let started = false;
+
+        window.addEventListener("message", (event) => {
+          if (event.origin !== origin || event.source !== window.parent) return;
+          if (event.data?.type !== "webex-widget-init" || started) return;
+          started = true;
+          try {
+            window.webex.widget(document.getElementById("webex-space")).spaceWidget({
+              accessToken: event.data.accessToken,
+              destinationType: "spaceId",
+              destinationId: event.data.roomId,
+              initialActivity: "message",
+              spaceActivities: { files: false, meet: false, message: true, people: false },
+              secondaryActivitiesFullWidth: true,
+              logLevel: "error",
+            });
+            send({ type: "webex-widget-started" });
+          } catch (error) {
+            send({ type: "webex-widget-error", message: String(error?.message || error) });
+          }
+        });
+
+        if (window.webex?.widget) {
+          send({ type: "webex-widget-ready" });
+        } else {
+          send({
+            type: "webex-widget-error",
+            message: "Unable to load the Webex Space Widget from code.s4d.io.",
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

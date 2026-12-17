@@ -158,7 +158,10 @@ class WebexSettingsPanel extends HTMLElement {
 room_id: "YOUR_ROOM_ID_HERE"
 oauth_url: /api/cisco_webex_teams_plus/authorize
 oauth_origin: "${window.location.origin}"
-height: "620px"</div>
+height: "620px"
+# Optional, for narrow columns:
+# width: "300px"   (maximum width; leave out to fill the column)
+# zoom: 0.8        (shrinks the room to fit)</div>
         </section>
       </div>
     `;
