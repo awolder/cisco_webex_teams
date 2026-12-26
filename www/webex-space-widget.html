@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Webex space</title>
+    <!-- crossorigin lets a theme read and recolour the widget's rules. -->
+    <link rel="stylesheet" crossorigin="anonymous" href="https://code.s4d.io/widget-space/production/main.css">
+    <style>
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #fff; }
+      #webex-space { width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="webex-space" class="webexteams-widget"></div>
+    <script src="https://code.s4d.io/widget-space/production/bundle.js"></script>
+    <script>
+      // The card supplies the token, room and theme by postMessage so that the
+      // token never appears in a URL. Only the same-origin parent is trusted.
+      (() => {
+        const origin = window.location.origin;
+        const send = (message) => window.parent.postMessage(message, origin);
+        let started = false;
+
+        // ---- F1 theme: the palette and font of the F1 dashboard cards ----
+        // The widget's class names are hashed and change between Webex
+        // releases, so instead of targeting them the theme recolours every
+        // colour in every widget style rule by role (surface, text, line).
+        const F1 = {
+          bg: "#15151e", surface: "#1d1d28", raised: "#262633", hover: "#2e2e3d",
+          line: "#33334a", text: "#f3f3f6", muted: "#9a9aab", faint: "#6c6c80",
+          red: "#e10600",
+        };
+        const F1_FONT = "'Barlow Condensed', 'Formula1', 'Titillium Web', system-ui, " +
+          "-apple-system, 'Segoe UI', Roboto, sans-serif";
+        const F1_FONT_DIR = "/local/community/ha-f1-dashboard/fonts";
+        const COLOR = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/gi;
+
+        function parseColor(text) {
+          const t = text.toLowerCase();
+          if (t === "white") return [255, 255, 255, 1];
+          if (t === "black") return [0, 0, 0, 1];
+          if (t[0] === "#") {
+            let h = t.slice(1);
+            if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("");
+            if (h.length !== 6 && h.length !== 8) return null;
+            const n = (i) => parseInt(h.slice(i, i + 2), 16);
+            return [n(0), n(2), n(4), h.length === 8 ? n(6) / 255 : 1];
+          }
+          const p = t.slice(t.indexOf("(") + 1, -1).split(/[\s,/]+/).filter(Boolean);
+          if (p.length < 3 || p.some((v) => v.includes("var"))) return null;
+          const v = p.map((x, i) => (x.endsWith("%") ? parseFloat(x) * (i < 3 ? 2.55 : 0.01) : parseFloat(x)));
+          return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1];
+        }
+
+        function hsl([r, g, b]) {
+          const max = Math.max(r, g, b) / 255;
+          const min = Math.min(r, g, b) / 255;
+          const l = (max + min) / 2;
+          const d = max - min;
+          if (!d) return { h: 0, s: 0, l };
+          const s = d / (1 - Math.abs(2 * l - 1));
+          const [rr, gg, bb] = [r, g, b].map((x) => x / 255);
+          let h = max === rr ? ((gg - bb) / d) % 6 : max === gg ? (bb - rr) / d + 2 : (rr - gg) / d + 4;
+          return { h: (h * 60 + 360) % 360, s, l };
+        }
+
+        const withAlpha = (hex, a) => {
+          const [r, g, b] = parseColor(hex);
+          return a >= 1 ? hex : `rgba(${r}, ${g}, ${b}, ${+a.toFixed(3)})`;
+        };
+
+        /** Map one colour to the F1 palette by the role it plays. */
+        function f1Color(text, role) {
+          const c = parseColor(text);
+          if (!c) return text;
+          const a = c[3];
+          if (a === 0) return text;
+          const { h, s, l } = hsl(c);
+          // Webex blue accents (links, send button, unread marks) become F1 red.
+          if (h >= 180 && h <= 225 && s > 0.45 && l > 0.25 && l < 0.8) return withAlpha(F1.red, a);
+          if (s > 0.35) return text; // status colours (online green, errors) keep meaning
+          if (role === "bg") {
+            // Faint dark overlays on white turn into faint light overlays.
+            if (l < 0.5) return a < 0.35 ? `rgba(255, 255, 255, ${+(a * 0.8).toFixed(3)})` : text;
+            if (l >= 0.97) return withAlpha(F1.surface, a);
+            if (l >= 0.9) return withAlpha(F1.raised, a);
+            return withAlpha(F1.hover, a);
+          }
+          if (role === "line") {
+            if (l < 0.5) return a < 0.35 ? `rgba(255, 255, 255, ${+(a * 0.6).toFixed(3)})` : text;
+            return withAlpha(F1.line, a);
+          }
+          // Text and icons
+          if (l > 0.85) return text; // light text sits on coloured buttons already
+          if (l <= 0.3) return withAlpha(F1.text, a);
+          if (l <= 0.6) return withAlpha(F1.muted, a);
+          return withAlpha(F1.faint, a);
+        }
+
+        function roleOf(prop) {
+          if (prop.startsWith("--")) {
+            if (/background|bg|surface|fill/.test(prop)) return "bg";
+            if (/border|line|divider|outline/.test(prop)) return "line";
+            if (/color|text|font|icon/.test(prop)) return "text";
+            return null;
+          }
+          if (prop.startsWith("background")) return "bg";
+          if (/^(border|outline|column-rule)/.test(prop)) return "line";
+          if (/^(color|fill|stroke|caret-color|text-decoration-color|-webkit-text-fill-color)$/.test(prop)) return "text";
+          return null; // box-shadow and the rest keep their colours
+        }
+
+        function themeRules(rules) {
+          for (const rule of rules) {
+            if (rule.cssRules) themeRules(rule.cssRules); // @media, @supports
+            const style = rule.style;
+            if (!style || rule.type === CSSRule.FONT_FACE_RULE) continue;
+            for (let i = 0; i < style.length; i++) {
+              const prop = style[i];
+              const value = style.getPropertyValue(prop);
+              const priority = style.getPropertyPriority(prop);
+              if (prop === "font-family") {
+                if (!/icon|mono|courier|consolas/i.test(value)) style.setProperty(prop, F1_FONT, priority);
+                continue;
+              }
+              const role = roleOf(prop);
+              if (!role || !COLOR.test(value)) continue;
+              COLOR.lastIndex = 0;
+              const next = value.replace(COLOR, (m) => f1Color(m, role));
+              if (next !== value) style.setProperty(prop, next, priority);
+            }
+          }
+        }
+
+        const themedSheets = new WeakSet();
+        function themeSheet(sheet) {
+          if (!sheet || themedSheets.has(sheet) || sheet.ownerNode?.id === "f1-theme") return;
+          let rules;
+          try { rules = sheet.cssRules; } catch { return; } // unreadable: left as is
+          themedSheets.add(sheet);
+          themeRules(rules);
+        }
+
+        function applyF1Theme() {
+          const base = document.createElement("style");
+          base.id = "f1-theme";
+          base.textContent = [400, 500, 600, 700].map((w) =>
+            `@font-face { font-family: "Barlow Condensed"; font-weight: ${w}; font-display: swap;
+              src: url("${F1_FONT_DIR}/barlow-condensed-latin-${w}-normal.woff2") format("woff2"); }`,
+          ).join("\n") + `
+            :root { color-scheme: dark; }
+            html, body { background: ${F1.surface}; color: ${F1.text}; font-family: ${F1_FONT}; }
+            * { scrollbar-color: ${F1.line} transparent; }
+            ::selection { background: rgba(225, 6, 0, 0.45); color: #fff; }
+            ::placeholder { color: ${F1.faint}; }`;
+          document.head.appendChild(base);
+          for (const sheet of document.styleSheets) themeSheet(sheet);
+          // The widget can add styles later, when a panel first opens.
+          new MutationObserver((records) => {
+            for (const record of records) {
+              for (const node of record.addedNodes) {
+                if (node.localName === "style") themeSheet(node.sheet);
+                if (node.localName === "link") {
+                  if (node.sheet) themeSheet(node.sheet);
+                  node.addEventListener("load", () => themeSheet(node.sheet), { once: true });
+                }
+              }
+            }
+          }).observe(document.head, { childList: true });
+        }
+
+        function whenStylesLoaded(callback) {
+          const pending = [...document.querySelectorAll('link[rel="stylesheet"]')].filter((l) => !l.sheet);
+          if (!pending.length) return callback();
+          let left = pending.length;
+          const done = () => { if (--left === 0) callback(); };
+          pending.forEach((l) => {
+            l.addEventListener("load", done, { once: true });
+            l.addEventListener("error", done, { once: true });
+          });
+        }
+
+        window.addEventListener("message", (event) => {
+          if (event.origin !== origin || event.source !== window.parent) return;
+          if (event.data?.type !== "webex-widget-init" || started) return;
+          started = true;
+          const start = () => {
+            try {
+              window.webex.widget(document.getElementById("webex-space")).spaceWidget({
+                accessToken: event.data.accessToken,
+                destinationType: "spaceId",
+                destinationId: event.data.roomId,
+                initialActivity: "message",
+                spaceActivities: { files: false, meet: false, message: true, people: false },
+                secondaryActivitiesFullWidth: true,
+                logLevel: "error",
+              });
+              send({ type: "webex-widget-started" });
+            } catch (error) {
+              send({ type: "webex-widget-error", message: String(error?.message || error) });
+            }
+          };
+          if (event.data.theme === "f1") {
+            whenStylesLoaded(() => {
+              try { applyF1Theme(); } catch (error) { console.warn("Webex F1 theme:", error); }
+              start();
+            });
+          } else {
+            start();
+          }
+        });
+
+        if (window.webex?.widget) {
+          send({ type: "webex-widget-ready" });
+        } else {
+          send({
+            type: "webex-widget-error",
+            message: "Unable to load the Webex Space Widget from code.s4d.io.",
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
